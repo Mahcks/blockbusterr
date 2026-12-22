@@ -2,12 +2,13 @@ package routes
 
 import (
 	"github.com/gofiber/fiber/v2"
+	"github.com/mahcks/blockbusterr/internal/database"
 	"github.com/mahcks/blockbusterr/internal/global"
 	"github.com/mahcks/blockbusterr/internal/services/jobs"
 )
 
 func AddJobsRoutes(router fiber.Router, gctx global.Context) {
-	router.Get("/jobs/status", func(c *fiber.Ctx) error {
+	router.Get("/jobs/status", legacyEndpoint, func(c *fiber.Ctx) error {
 		cfg := gctx.Config()
 
 		status := map[string]any{
@@ -87,7 +88,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 		return c.JSON(status)
 	})
 
-	router.Post("/jobs/trigger/:job", func(c *fiber.Ctx) error {
+	router.Post("/jobs/trigger/:job", legacyEndpoint, func(c *fiber.Ctx) error {
 		jobName := c.Params("job")
 		cfg := gctx.Config()
 		dryRun := jobs.DryRunEnabled(gctx.Metadata().Version)
@@ -288,7 +289,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 	})
 
 	// Get decision details for a specific job's last run
-	router.Get("/jobs/:job/decisions", func(c *fiber.Ctx) error {
+	router.Get("/jobs/:job/decisions", legacyEndpoint, func(c *fiber.Ctx) error {
 		jobName := c.Params("job")
 		db := gctx.Database()
 
@@ -309,12 +310,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 			})
 		}
 
-		// Group by run (use timestamp clustering - items within 5 minutes are same run)
-		// For simplicity, just return the most recent run (last 20 items)
-		recentLogs := logs
-		if len(logs) > 20 {
-			recentLogs = logs[:20]
-		}
+		recentLogs := lastRunLogs(logs)
 
 		// Build decision summary
 		summary := map[string]int{
@@ -363,7 +359,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 		})
 	})
 
-	router.Post("/jobs/preview/:job", func(c *fiber.Ctx) error {
+	router.Post("/jobs/preview/:job", legacyEndpoint, func(c *fiber.Ctx) error {
 		jobName := c.Params("job")
 		cfg := gctx.Config()
 
@@ -442,4 +438,28 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 			})
 		}
 	})
+}
+
+// legacyEndpoint marks the pre-v2 job endpoints as deprecated (RFC 9745).
+// Clients should use the dynamic job ID forms under /jobs/:id.
+func legacyEndpoint(c *fiber.Ctx) error {
+	c.Set("Deprecation", "true")
+	return c.Next()
+}
+
+// lastRunLogs keeps the activity entries of the most recent Job Run. Logs are
+// newest first; entries written before Job Runs were recorded fall back to
+// the 20 most recent entries.
+func lastRunLogs(logs []database.ActivityLog) []database.ActivityLog {
+	if len(logs) == 0 {
+		return logs
+	}
+	if runID := logs[0].RunID; runID > 0 {
+		end := 0
+		for end < len(logs) && logs[end].RunID == runID {
+			end++
+		}
+		return logs[:end]
+	}
+	return logs[:min(len(logs), 20)]
 }

@@ -53,7 +53,7 @@ func (rg *RouteGroup) ValidateRadarr(c *fiber.Ctx) error {
 
 	status, err := radarrClient.GetSystemStatus(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error":     err.Error(),
 			"connected": false,
 		})
@@ -77,7 +77,7 @@ func (rg *RouteGroup) GetRadarrMovies(c *fiber.Ctx) error {
 
 	movies, err := radarrClient.GetMovies(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -103,7 +103,7 @@ func (rg *RouteGroup) GetRadarrQualityProfiles(c *fiber.Ctx) error {
 
 	profiles, err := radarrClient.GetQualityProfiles(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -129,7 +129,7 @@ func (rg *RouteGroup) GetRadarrRootFolders(c *fiber.Ctx) error {
 
 	folders, err := radarrClient.GetRootFolders(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -158,7 +158,7 @@ func (rg *RouteGroup) LookupRadarrMovie(c *fiber.Ctx) error {
 
 	movies, err := radarrClient.LookupMovie(c.Context(), term)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -187,7 +187,7 @@ func (rg *RouteGroup) AddRadarrMovie(c *fiber.Ctx) error {
 
 	addedMovie, err := radarrClient.AddMovie(c.Context(), movie)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}

@@ -148,9 +148,9 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 					return nil
 				}
 			}
-			return fmt.Errorf("rule set not found")
+			return fmt.Errorf("rule set %w", errNotFound)
 		}); err != nil {
-			return c.Status(500).JSON(fiber.Map{"error": err.Error()})
+			return c.Status(configUpdateStatus(err)).JSON(fiber.Map{"error": err.Error()})
 		}
 		return c.SendStatus(204)
 	})
@@ -193,13 +193,13 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 		if err := global.UpdateConfig(gctx, func(candidate *config.Config) error {
 			target := candidate.GetDynamicJobByID(job.ID)
 			if target == nil {
-				return fmt.Errorf("job not found")
+				return fmt.Errorf("job %w", errNotFound)
 			}
 			candidate.RuleSets = append(candidate.RuleSets, clone)
 			target.RuleSetID = clone.ID
 			return nil
 		}); err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{"error": err.Error()})
+			return c.Status(configUpdateStatus(err)).JSON(fiber.Map{"error": err.Error()})
 		}
 		job.RuleSetID = clone.ID
 		return c.Status(fiber.StatusCreated).JSON(fiber.Map{"job": job, "rule_set": clone, "usage_count": 1})

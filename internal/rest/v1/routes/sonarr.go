@@ -53,7 +53,7 @@ func (rg *RouteGroup) ValidateSonarr(c *fiber.Ctx) error {
 
 	status, err := sonarrClient.GetSystemStatus(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error":     err.Error(),
 			"connected": false,
 		})
@@ -77,7 +77,7 @@ func (rg *RouteGroup) GetSonarrSeries(c *fiber.Ctx) error {
 
 	series, err := sonarrClient.GetSeries(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -103,7 +103,7 @@ func (rg *RouteGroup) GetSonarrQualityProfiles(c *fiber.Ctx) error {
 
 	profiles, err := sonarrClient.GetQualityProfiles(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -129,7 +129,7 @@ func (rg *RouteGroup) GetSonarrRootFolders(c *fiber.Ctx) error {
 
 	folders, err := sonarrClient.GetRootFolders(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -158,7 +158,7 @@ func (rg *RouteGroup) LookupSonarrSeries(c *fiber.Ctx) error {
 
 	series, err := sonarrClient.LookupSeries(c.Context(), term)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -187,7 +187,7 @@ func (rg *RouteGroup) AddSonarrSeries(c *fiber.Ctx) error {
 
 	addedSeries, err := sonarrClient.AddSeries(c.Context(), series)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}

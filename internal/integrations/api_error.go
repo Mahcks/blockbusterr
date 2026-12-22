@@ -12,6 +12,9 @@ import (
 
 const upstreamErrorBodyLimit = 4 << 10
 
+// ErrNotConfigured reports that a service is missing the settings it needs.
+var ErrNotConfigured = errors.New("not configured")
+
 type APIError struct {
 	Provider   string
 	StatusCode int
