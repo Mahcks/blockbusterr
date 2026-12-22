@@ -4,6 +4,22 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Security
+
+- Updated Go to 1.27.5. Go 1.25 no longer receives security fixes, and the 1.25.13 build was affected by 18 reachable standard-library vulnerabilities, mostly in `net/http`.
+- Updated Fiber to 2.52.16, brotli to 1.3.0, and klauspost/compress to 1.21.0 to fix excessive memory use and a panic when decompressing crafted data.
+- Updated build-time frontend and documentation dependencies to clear npm advisories.
+
+### Validation
+
+- Added fuzzing for configuration, schedules, and rule combinations; a 72-case delivery matrix; and eight delivery failure outcomes, including 401, 408, 429, and 500 responses.
+- Added a seeded browser test that replays job-editor saves, discards, failed saves, and reloads. CI and release verification run fuzzing and upload failure evidence.
+- Local browser tests no longer inherit integration credentials from the developer's environment.
+
+### Documentation
+
+- Rewrote setup and everyday workflow guides with worked examples.
+
 ## [2.0.1] - 2026-09-12
 
 ### Fixed
