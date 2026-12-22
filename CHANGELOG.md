@@ -11,6 +11,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ### Fixed
 
+- When rules check age certifications, one title that TMDB cannot look up (for example a removed movie) no longer fails the whole Job Run or preview. That title is treated as having an unknown certification; the job fails only if every lookup fails.
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
 
 ### Validation

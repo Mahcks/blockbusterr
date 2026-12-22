@@ -205,3 +205,22 @@ func TestTMDBShowCountryAcrossSources(t *testing.T) {
 		})
 	}
 }
+
+func TestTMDBCertificationEnrichmentReportsEachFailure(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/3/movie/404" {
+			return jsonResponse(http.StatusNotFound, `{"status_code":34}`), nil
+		}
+		return jsonResponse(http.StatusOK, `{"release_dates":{"results":[{"iso_3166_1":"US","release_dates":[{"certification":"PG"}]}]}}`), nil
+	})
+	movies := []Movie{{IDs: IDs{TMDB: 10}}, {IDs: IDs{TMDB: 404}}, {IDs: IDs{TMDB: 11}}}
+	err := client.EnrichMovieCertifications(t.Context(), movies)
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok || len(joined.Unwrap()) != 1 {
+		t.Fatalf("error = %v, want one joined lookup failure", err)
+	}
+	if len(movies[0].Certifications) != 1 || len(movies[1].Certifications) != 0 || len(movies[2].Certifications) != 1 {
+		t.Fatalf("certifications = %+v; found titles should keep theirs", movies)
+	}
+}
