@@ -16,12 +16,12 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.13"
+          go-version: "1.27.5"
 
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@v9
         with:
-          version: v2.6
+          version: v2.16
           args: --timeout=5m
 
       - name: Check for modernization opportunities
@@ -37,7 +37,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.13"
+          go-version: "1.27.5"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -98,10 +98,26 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.13"
+          go-version: "1.27.5"
 
       - name: Run tests
         run: go test -v -race ./...
+
+      - name: Fuzz configuration and rules
+        run: |
+          go test ./config -run '^$' -fuzz '^FuzzConfigParse$' -fuzztime=15s -parallel=2
+          go test ./config -run '^$' -fuzz '^FuzzSyncInterval$' -fuzztime=15s -parallel=2
+          go test ./internal/filters -run '^$' -fuzz '^FuzzRuleCombinations$' -fuzztime=15s -parallel=2
+
+      - name: Save minimized fuzz failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: |
+            config/testdata/fuzz/
+            internal/filters/testdata/fuzz/
+          if-no-files-found: ignore
 
   security:
     name: Dependency security
@@ -112,7 +128,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@v5
         with:
-          go-version: "1.25.13"
+          go-version: "1.27.5"
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
@@ -141,7 +157,7 @@ jobs:
 
       - uses: actions/setup-go@v5
         with:
-          go-version: "1.25.13"
+          go-version: "1.27.5"
 
       - uses: actions/setup-node@v4
         with:
@@ -151,3 +167,13 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps chromium
       - run: npm run test:browser
+        env:
+          ROBUSTNESS_SEED: ${{ github.run_id }}
+
+      - name: Save browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore

@@ -55,8 +55,7 @@ func New(gctx global.Context) error {
 			log.Errorw("error in fiber", "error", err)
 
 			// Handle fiber-specific errors
-			var fe *fiber.Error
-			if errors.As(err, &fe) {
+			if fe, ok := errors.AsType[*fiber.Error](err); ok {
 				return ctx.Status(fe.Code).SendString(fe.Message)
 			}
 
