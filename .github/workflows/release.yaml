@@ -66,6 +66,22 @@ jobs:
           npm run check:assets
           go test -race ./...
 
+      - name: Fuzz configuration and rules
+        run: |
+          go test ./config -run '^$' -fuzz '^FuzzConfigParse$' -fuzztime=15s -parallel=2
+          go test ./config -run '^$' -fuzz '^FuzzSyncInterval$' -fuzztime=15s -parallel=2
+          go test ./internal/filters -run '^$' -fuzz '^FuzzRuleCombinations$' -fuzztime=15s -parallel=2
+
+      - name: Save minimized fuzz failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: |
+            config/testdata/fuzz/
+            internal/filters/testdata/fuzz/
+          if-no-files-found: ignore
+
       - name: Verify unattended v1 to v2 upgrade
         run: |
           docker build --build-arg VERSION="$RELEASE_TAG" -t blockbusterr:release-candidate .
@@ -78,6 +94,16 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           BLOCKBUSTERR_BROWSER_IMAGE=blockbusterr:release-candidate npm run test:browser
+        env:
+          ROBUSTNESS_SEED: ${{ github.run_id }}
+
+      - name: Save browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
