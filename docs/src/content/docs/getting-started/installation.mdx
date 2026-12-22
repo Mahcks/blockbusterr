@@ -34,7 +34,7 @@ Configure any one supported discovery provider: TMDB, Simkl, Trakt, or MDBList. 
 </Aside>
 
 <Aside type="caution" title="Installing v2">
-Pin `ghcr.io/mahcks/blockbusterr:v2.0.1` for this release. `latest` follows stable releases and can move across major versions; `latest-beta` follows prereleases. Before upgrading from v1, back up the complete data directory and follow the [upgrade guide](/getting-started/upgrading-to-v2/).
+Pin `ghcr.io/mahcks/blockbusterr:v2.0.2` for this release. `latest` follows stable releases and can move across major versions; `latest-beta` follows prereleases. Before upgrading from v1, back up the complete data directory and follow the [upgrade guide](/getting-started/upgrading-to-v2/).
 </Aside>
 
 <Aside type="tip" title="Using a NAS or container UI">
@@ -53,7 +53,7 @@ Use this when you manage containers from the command line.
 1. Pull the release image:
 
    ```bash
-   docker pull ghcr.io/mahcks/blockbusterr:v2.0.1
+   docker pull ghcr.io/mahcks/blockbusterr:v2.0.2
    ```
 
 2. Run the container:
@@ -66,7 +66,7 @@ Use this when you manage containers from the command line.
      -e BLOCKBUSTERR_DRY_RUN=true \
      -e TZ=America/New_York \
      --restart unless-stopped \
-     ghcr.io/mahcks/blockbusterr:v2.0.1
+     ghcr.io/mahcks/blockbusterr:v2.0.2
    ```
 
 3. Open `http://localhost:9090` on the Docker host, or `http://YOUR-SERVER-IP:9090` from another device. Confirm the dry-run banner appears.
@@ -89,7 +89,7 @@ Use this when you want the container settings saved in a file you can edit and r
    ```yaml
    services:
      blockbusterr:
-       image: ghcr.io/mahcks/blockbusterr:v2.0.1
+       image: ghcr.io/mahcks/blockbusterr:v2.0.2
        container_name: blockbusterr
        ports:
          - "9090:9090"
@@ -131,7 +131,7 @@ networks:
 
 services:
   blockbusterr:
-    image: ghcr.io/mahcks/blockbusterr:v2.0.1
+    image: ghcr.io/mahcks/blockbusterr:v2.0.2
     container_name: blockbusterr
     networks:
       - media
@@ -264,7 +264,7 @@ docker run -d \
   -e DATA_DIR=/app/data \
   -e TZ=Europe/London \
   -v $(pwd)/data:/app/data \
-  ghcr.io/mahcks/blockbusterr:v2.0.1
+  ghcr.io/mahcks/blockbusterr:v2.0.2
 ```
 
 ## Health Check
@@ -279,7 +279,7 @@ Expected response:
 
 ```json
 {
-  "version": "v2.0.1",
+  "version": "v2.0.2",
   "uptime": "1785518792000"
 }
 ```
@@ -290,7 +290,7 @@ Expected response:
 <TabItem label="Docker" icon="seti:docker">
 
 ```bash
-docker pull ghcr.io/mahcks/blockbusterr:v2.0.1
+docker pull ghcr.io/mahcks/blockbusterr:v2.0.2
 docker stop blockbusterr
 docker rm blockbusterr
 # Then run the original docker run command
@@ -299,7 +299,7 @@ docker rm blockbusterr
 </TabItem>
 <TabItem label="Docker Compose" icon="seti:yml">
 
-Update `image:` in your Compose file to the intended version before pulling. For this release, use `ghcr.io/mahcks/blockbusterr:v2.0.1`.
+Update `image:` in your Compose file to the intended version before pulling. For this release, use `ghcr.io/mahcks/blockbusterr:v2.0.2`.
 
 ```bash
 docker compose pull blockbusterr
