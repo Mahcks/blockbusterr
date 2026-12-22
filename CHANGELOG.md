@@ -2,6 +2,20 @@
 
 All notable changes to Blockbusterr are documented here. The project follows semantic versioning.
 
+## [Unreleased]
+
+### Fixed
+
+- API errors use accurate status codes: a missing rule set or job returns 404, missing Radarr or Sonarr settings return 400, an item that already exists returns 409, and failures reported by Radarr, Sonarr, or Trakt return 502 instead of 500.
+- `GET /v1/jobs/:job/decisions` returns the entries of the job's most recent Job Run instead of its 20 newest entries, which could span several runs.
+- A crash during the ranked selection cycle marks the cycle failed instead of leaving it running until restart.
+- Page templates are no longer re-read from disk on every request outside development builds.
+
+### Changed
+
+- The legacy `/v1/jobs/status`, `/v1/jobs/trigger/:job`, `/v1/jobs/preview/:job`, and `/v1/jobs/:job/decisions` endpoints are deprecated and send a `Deprecation: true` header.
+- Job and activity statuses are written from the shared enum constants instead of free-form strings.
+
 ## [2.0.3] - 2026-12-21
 
 ### Security

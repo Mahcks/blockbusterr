@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -60,7 +59,7 @@ func NewRadarr(config RadarrConfig) *Radarr {
 // doRequest performs an HTTP request to the Radarr API
 func (r *Radarr) doRequest(ctx context.Context, method, endpoint string, body any) (*http.Response, error) {
 	if r.baseURL == "" {
-		return nil, errors.New("Radarr base URL is not configured")
+		return nil, fmt.Errorf("Radarr base URL is %w", ErrNotConfigured)
 	}
 
 	url := fmt.Sprintf("%s/api/v3%s", r.baseURL, endpoint)

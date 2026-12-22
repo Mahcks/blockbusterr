@@ -29,7 +29,8 @@ func New(gctx global.Context) error {
 
 	// Initialize template engine with custom functions
 	engine := htmlEngine.New("./web/templates", ".html")
-	engine.Reload(true) // Enable template reloading in development
+	// Re-read templates on every request only in development builds.
+	engine.Reload(gctx.Metadata().Version == "dev")
 	engine.AddFunc("safeHTML", func(s string) template.HTML {
 		return template.HTML(s)
 	})

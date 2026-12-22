@@ -74,6 +74,7 @@ Most endpoints return JSON. The response shape depends on the endpoint: do not a
 | 404 | Endpoint or resource not found | Check the URL and job/rule ID |
 | 409 | Conflict, such as a stale revision or resource still in use | Read current state before retrying an update |
 | 500 | Server-side failure | Read the error and relevant logs |
+| 502 | Radarr, Sonarr, Trakt, or another connected service failed or rejected the request | Check that service and its settings in Blockbusterr |
 
 Do not blindly retry delivery-triggering requests after a timeout. The job may have started despite the lost response; check Job Runs first.
 

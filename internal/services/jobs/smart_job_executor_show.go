@@ -66,19 +66,19 @@ func (e *SmartShowJobExecutor) Execute(
 				JobType:   jobConfig.JobName,
 				MediaType: "show",
 				Title:     FormatJobLabel(jobConfig.JobID, jobConfig.JobName),
-				Status:    "failed",
+				Status:    string(enums.ActivityStatusFailed),
 				Message:   fmt.Sprintf("Failed to fetch from %s: %v", discoveryClient.Source(), err),
 			})
 		}
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", 0, 0, 0, 0, 0, 0, 1, err.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), 0, 0, 0, 0, 0, 0, 1, err.Error())
 		}
 		return err
 	}
 	if err := enrichShowCertifications(ctx, e.Config, shows); err != nil {
 		err = fmt.Errorf("failed to enrich show certifications: %w", err)
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", len(shows), 0, 0, 0, 0, 0, 1, err.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), len(shows), 0, 0, 0, 0, 0, 1, err.Error())
 		}
 		return err
 	}
@@ -144,7 +144,7 @@ func (e *SmartShowJobExecutor) Execute(
 	}
 	if executionErr != nil {
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", runDecisions.TotalFound, runDecisions.PassedFilters, runDecisions.Added, runDecisions.Requested, runDecisions.Skipped, runDecisions.TotalFound-runDecisions.PassedFilters, max(1, runDecisions.Failed), executionErr.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), runDecisions.TotalFound, runDecisions.PassedFilters, runDecisions.Added, runDecisions.Requested, runDecisions.Skipped, runDecisions.TotalFound-runDecisions.PassedFilters, max(1, runDecisions.Failed), executionErr.Error())
 		}
 		return executionErr
 	}
@@ -155,7 +155,7 @@ func (e *SmartShowJobExecutor) Execute(
 		_ = e.Database.CompleteJobRun(
 			e.currentRunID,
 			time.Now(),
-			"completed",
+			string(enums.JobRunStatusCompleted),
 			runDecisions.TotalFound,
 			runDecisions.PassedFilters,
 			runDecisions.Added,
@@ -245,7 +245,7 @@ func (e *SmartShowJobExecutor) evaluateShowsWithAdaptiveFilters(
 			log.Debugf("'%s (%d)' - PASS (rating: %.1f, popularity: %.0f%%, threshold: %.1f)",
 				show.Title, show.Year, show.Rating, percentile*100, adaptiveMinRating)
 		} else {
-			decision.Action = "rejected"
+			decision.Action = string(enums.ActivityStatusRejected)
 			decision.ActionReason = fmt.Sprintf(
 				"%s (percentile: %.0f%%, threshold: %.1f)",
 				filters.Explain(filterResult),
@@ -293,7 +293,7 @@ func (e *SmartShowJobExecutor) evaluateShowsWithAdaptiveFilters(
 					PosterURL:     posterURL,
 					Score:         decision.Score,
 					Rank:          0,
-					Status:        "rejected",
+					Status:        string(enums.ActivityStatusRejected),
 					Message:       decision.ActionReason,
 					FilterDetails: FilterChecksToJSON(decision.FilterChecks),
 				})

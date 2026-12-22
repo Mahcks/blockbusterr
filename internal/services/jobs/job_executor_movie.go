@@ -74,19 +74,19 @@ func (e *MovieJobExecutor) Execute(
 				JobType:   jobConfig.JobName,
 				MediaType: "movie",
 				Title:     jobLabel,
-				Status:    "failed",
+				Status:    string(enums.ActivityStatusFailed),
 				Message:   fmt.Sprintf("Failed to fetch from %s: %v", discoveryClient.Source(), err),
 			})
 		}
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", 0, 0, 0, 0, 0, 0, 1, err.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), 0, 0, 0, 0, 0, 0, 1, err.Error())
 		}
 		return err
 	}
 	if err := enrichMovieCertifications(ctx, e.Config, movies); err != nil {
 		err = fmt.Errorf("failed to enrich movie certifications: %w", err)
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", len(movies), 0, 0, 0, 0, 0, 1, err.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), len(movies), 0, 0, 0, 0, 0, 1, err.Error())
 		}
 		return err
 	}
@@ -135,7 +135,7 @@ func (e *MovieJobExecutor) Execute(
 	}
 	if executionErr != nil {
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", runDecisions.TotalFound, runDecisions.PassedFilters, runDecisions.Added, runDecisions.Requested, runDecisions.Skipped, runDecisions.TotalFound-runDecisions.PassedFilters, max(1, runDecisions.Failed), executionErr.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), runDecisions.TotalFound, runDecisions.PassedFilters, runDecisions.Added, runDecisions.Requested, runDecisions.Skipped, runDecisions.TotalFound-runDecisions.PassedFilters, max(1, runDecisions.Failed), executionErr.Error())
 		}
 		return executionErr
 	}
@@ -147,7 +147,7 @@ func (e *MovieJobExecutor) Execute(
 		_ = e.Database.CompleteJobRun(
 			e.currentRunID,
 			time.Now(),
-			"completed",
+			string(enums.JobRunStatusCompleted),
 			runDecisions.TotalFound,
 			runDecisions.PassedFilters,
 			runDecisions.Added,
@@ -200,7 +200,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 		// Skip if movie already exists in Radarr
 		if existingTMDBIDs[movie.IDs.TMDB] {
 			log.Debugf("Skipping '%s (%d)' - already in Radarr", movie.Title, movie.Year)
-			e.updateDecisionOutcome(movie.IDs, "skipped", "Already in Radarr")
+			e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusSkipped, "Already in Radarr")
 			if e.Database != nil {
 				posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 				scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -219,7 +219,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "skipped",
+					Status:        string(enums.ActivityStatusSkipped),
 					Message:       "Already in Radarr",
 					FilterDetails: filterDetails,
 				})
@@ -285,7 +285,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 		// Add movie to Radarr (or simulate in dry-run mode)
 		if e.DryRun {
 			log.Infof("[DRY RUN] Would add %s movie '%s (%d)' to Radarr", jobLabel, movie.Title, movie.Year)
-			e.updateDecisionOutcome(movie.IDs, "added", "[DRY RUN] Would be added to Radarr")
+			e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusAdded, "[DRY RUN] Would be added to Radarr")
 			if e.Database != nil {
 				posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 				scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -304,7 +304,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "added",
+					Status:        string(enums.ActivityStatusAdded),
 					Message:       "[DRY RUN] Would be added to Radarr",
 					FilterDetails: filterDetails,
 				})
@@ -320,7 +320,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 				// Check if it's a duplicate error
 				if integrations.IsDuplicateError(err) {
 					log.Debugf("Movie '%s (%d)' already exists in Radarr", movie.Title, movie.Year)
-					e.updateDecisionOutcome(movie.IDs, "skipped", "Already in Radarr")
+					e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusSkipped, "Already in Radarr")
 					if e.Database != nil {
 						posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 						scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -339,7 +339,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 							PosterURL:     posterURL,
 							Score:         scoreInfo.Score,
 							Rank:          scoreInfo.Rank,
-							Status:        "skipped",
+							Status:        string(enums.ActivityStatusSkipped),
 							Message:       "Already in Radarr",
 							FilterDetails: filterDetails,
 						})
@@ -367,7 +367,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 							IMDBID:    movie.IDs.IMDB,
 							Score:     scoreInfo.Score,
 							Rank:      scoreInfo.Rank,
-							Status:    "failed",
+							Status:    string(enums.ActivityStatusFailed),
 							Message:   err.Error(),
 						})
 						if err != nil {
@@ -379,7 +379,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 			}
 
 			log.Infof("Added %s movie '%s (%d)' to Radarr (ID: %d)", jobLabel, addedMovie.Title, addedMovie.Year, addedMovie.ID)
-			e.updateDecisionOutcome(movie.IDs, "added", "Added to Radarr")
+			e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusAdded, "Added to Radarr")
 			added++
 
 			// Log success to database
@@ -400,7 +400,7 @@ func (e *MovieJobExecutor) executeMoviesDirect(
 					PosterURL: posterURL,
 					Score:     scoreInfo.Score,
 					Rank:      scoreInfo.Rank,
-					Status:    "added",
+					Status:    string(enums.ActivityStatusAdded),
 				})
 				if err != nil {
 					slog.Error("Failed to log activity for movie", "title", addedMovie.Title, "year", addedMovie.Year, "err", err)
@@ -447,7 +447,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 			log.Debugf("Failed to check Jellyseerr status for '%s (%d)': %v", movie.Title, movie.Year, err)
 		} else if mediaInfo.HasMediaInfo() {
 			log.Debugf("Skipping '%s (%d)' - already requested/available in Jellyseerr", movie.Title, movie.Year)
-			e.updateDecisionOutcome(movie.IDs, "skipped", "Already in Jellyseerr")
+			e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusSkipped, "Already in Jellyseerr")
 			if e.Database != nil {
 				posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 				scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -466,7 +466,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "skipped",
+					Status:        string(enums.ActivityStatusSkipped),
 					Message:       "Already in Jellyseerr",
 					FilterDetails: filterDetails,
 				})
@@ -498,7 +498,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 		// Request movie via Jellyseerr (or simulate in dry-run mode)
 		if e.DryRun {
 			log.Infof("[DRY RUN] Would request %s movie '%s (%d)' via Jellyseerr", jobConfig.JobName, movie.Title, movie.Year)
-			e.updateDecisionOutcome(movie.IDs, "requested", "[DRY RUN] Would be requested")
+			e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusRequested, "[DRY RUN] Would be requested")
 			if e.Database != nil {
 				posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 				scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -517,7 +517,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "requested",
+					Status:        string(enums.ActivityStatusRequested),
 					Message:       "[DRY RUN] Would be requested via Jellyseerr",
 					FilterDetails: filterDetails,
 				})
@@ -533,7 +533,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 				// Check if it's a duplicate error
 				if integrations.IsDuplicateError(err) {
 					log.Debugf("Movie '%s (%d)' already requested in Jellyseerr", movie.Title, movie.Year)
-					e.updateDecisionOutcome(movie.IDs, "skipped", "Already requested")
+					e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusSkipped, "Already requested")
 					if e.Database != nil {
 						posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 						scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -552,7 +552,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 							PosterURL:     posterURL,
 							Score:         scoreInfo.Score,
 							Rank:          scoreInfo.Rank,
-							Status:        "skipped",
+							Status:        string(enums.ActivityStatusSkipped),
 							Message:       "Already requested",
 							FilterDetails: filterDetails,
 						})
@@ -563,7 +563,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 					skipped++
 				} else {
 					log.Errorf("Failed to request movie '%s (%d)' via Jellyseerr: %v", movie.Title, movie.Year, err)
-					e.updateDecisionOutcome(movie.IDs, "failed", err.Error())
+					e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusFailed, err.Error())
 					failed++
 					// Log failure to database
 					if e.Database != nil {
@@ -582,7 +582,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 							IMDBID:        movie.IDs.IMDB,
 							Score:         scoreInfo.Score,
 							Rank:          scoreInfo.Rank,
-							Status:        "failed",
+							Status:        string(enums.ActivityStatusFailed),
 							Message:       err.Error(),
 							FilterDetails: filterDetails,
 						})
@@ -597,7 +597,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 			if result.IsAlreadyRequested() {
 				budget.release(reservationID)
 				log.Debugf("Movie '%s (%d)' already requested in Jellyseerr", movie.Title, movie.Year)
-				e.updateDecisionOutcome(movie.IDs, "skipped", "Already requested")
+				e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusSkipped, "Already requested")
 				if e.Database != nil {
 					posterURL := GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie")
 					scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
@@ -616,7 +616,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 						PosterURL:     posterURL,
 						Score:         scoreInfo.Score,
 						Rank:          scoreInfo.Rank,
-						Status:        "skipped",
+						Status:        string(enums.ActivityStatusSkipped),
 						Message:       "Already requested",
 						FilterDetails: filterDetails,
 					})
@@ -627,7 +627,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 				skipped++
 			} else {
 				log.Infof("Requested %s movie '%s (%d)' via Jellyseerr (Request ID: %d)", jobConfig.JobName, movie.Title, movie.Year, result.ID)
-				e.updateDecisionOutcome(movie.IDs, "requested", fmt.Sprintf("Jellyseerr request ID: %d", result.ID))
+				e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusRequested, fmt.Sprintf("Jellyseerr request ID: %d", result.ID))
 				requested++
 
 				// Log success to database
@@ -649,7 +649,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 						PosterURL:     posterURL,
 						Score:         scoreInfo.Score,
 						Rank:          scoreInfo.Rank,
-						Status:        "requested",
+						Status:        string(enums.ActivityStatusRequested),
 						Message:       fmt.Sprintf("Jellyseerr request ID: %d", result.ID),
 						FilterDetails: filterDetails,
 					})
@@ -716,7 +716,7 @@ func (e *MovieJobExecutor) evaluateMoviesWithDecisions(
 
 			log.Debugf("'%s (%d)' - PASS all filters (rating: %.1f)", movie.Title, movie.Year, movie.Rating)
 		} else {
-			decision.Action = "rejected"
+			decision.Action = string(enums.ActivityStatusRejected)
 			decision.ActionReason = filters.Explain(filterResult)
 
 			log.Debugf("'%s (%d)' - FAIL: %s", movie.Title, movie.Year, filterResult.Reason)
@@ -757,7 +757,7 @@ func (e *MovieJobExecutor) evaluateMoviesWithDecisions(
 					PosterURL:     posterURL,
 					Score:         decision.Score,
 					Rank:          0, // Not ranked since it didn't pass filters
-					Status:        "rejected",
+					Status:        string(enums.ActivityStatusRejected),
 					Message:       decision.ActionReason,
 					FilterDetails: FilterChecksToJSON(decision.FilterChecks),
 				})
@@ -775,7 +775,7 @@ func (e *MovieJobExecutor) evaluateMoviesWithDecisions(
 }
 
 // updateDecisionOutcome updates a decision with the final action taken
-func (e *MovieJobExecutor) updateDecisionOutcome(ids integrations.IDs, action, reason string) {
+func (e *MovieJobExecutor) updateDecisionOutcome(ids integrations.IDs, action enums.ActivityStatus, reason string) {
 	if e.lastDecisions == nil {
 		return
 	}
@@ -783,18 +783,18 @@ func (e *MovieJobExecutor) updateDecisionOutcome(ids integrations.IDs, action, r
 	for i := range e.lastDecisions.Decisions {
 		decision := e.lastDecisions.Decisions[i]
 		if integrations.MovieKey(integrations.IDs{TMDB: decision.TMDBID, IMDB: decision.IMDBID}) == integrations.MovieKey(ids) {
-			e.lastDecisions.Decisions[i].Action = action
+			e.lastDecisions.Decisions[i].Action = string(action)
 			e.lastDecisions.Decisions[i].ActionReason = reason
 
 			// Update summary stats
 			switch action {
-			case "added":
+			case enums.ActivityStatusAdded:
 				e.lastDecisions.Added++
-			case "requested":
+			case enums.ActivityStatusRequested:
 				e.lastDecisions.Requested++
-			case "skipped":
+			case enums.ActivityStatusSkipped:
 				e.lastDecisions.Skipped++
-			case "failed":
+			case enums.ActivityStatusFailed:
 				e.lastDecisions.Failed++
 			}
 			break

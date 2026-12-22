@@ -200,17 +200,18 @@ Fetch content directly from Trakt.
 
 ## Error Responses
 
-**Connection Failed (500):**
+**Connection Failed (502):**
 ```json
 {
   "error": "Failed to connect to Radarr: connection refused"
 }
 ```
 
-**Invalid API Key (401):**
+**Rejected by the service, such as an invalid API key (502):**
 ```json
 {
-  "error": "Invalid API key"
+  "error": "Radarr request failed with status 401",
+  "connected": false
 }
 ```
 
