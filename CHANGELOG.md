@@ -4,20 +4,6 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
-### Fixed
-
-- API errors use accurate status codes: a missing rule set or job returns 404, missing Radarr or Sonarr settings return 400, an item that already exists returns 409, and failures reported by Radarr, Sonarr, or Trakt return 502 instead of 500.
-- `GET /v1/jobs/:job/decisions` returns the entries of the job's most recent Job Run instead of its 20 newest entries, which could span several runs.
-- A crash during the ranked selection cycle marks the cycle failed instead of leaving it running until restart.
-- Page templates are no longer re-read from disk on every request outside development builds.
-
-### Changed
-
-- The legacy `/v1/jobs/status`, `/v1/jobs/trigger/:job`, `/v1/jobs/preview/:job`, and `/v1/jobs/:job/decisions` endpoints are deprecated and send a `Deprecation: true` header.
-- Job and activity statuses are written from the shared enum constants instead of free-form strings.
-
-## [2.0.3] - 2026-12-21
-
 ### Security
 
 - Installations without `BLOCKBUSTERR_AUTH_TOKEN` now only answer requests addressed to an IP address, `localhost`, or a local network name. This blocks DNS-rebinding attacks, where a website pointed its own domain at the server to read or change settings. Reverse-proxy and other domains can be allowed with `BLOCKBUSTERR_ALLOWED_HOSTS`.
@@ -26,6 +12,15 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Fixed
 
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
+- A crash during the ranked selection cycle marks the cycle failed instead of leaving it running until restart.
+- API errors use accurate status codes: a missing rule set or job returns 404, missing Radarr or Sonarr settings return 400, an item that already exists returns 409, and failures reported by Radarr, Sonarr, or Trakt return 502 instead of 500.
+- `GET /v1/jobs/:job/decisions` returns the entries of the job's most recent Job Run instead of its 20 newest entries, which could span several runs.
+- Page templates are no longer re-read from disk on every request outside development builds.
+
+### Changed
+
+- The legacy `/v1/jobs/status`, `/v1/jobs/trigger/:job`, `/v1/jobs/preview/:job`, and `/v1/jobs/:job/decisions` endpoints are deprecated and send a `Deprecation: true` header.
+- Job and activity statuses are written from the shared enum constants instead of free-form strings.
 
 ### Validation
 
