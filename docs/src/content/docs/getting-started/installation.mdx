@@ -250,6 +250,7 @@ Configure Blockbusterr behavior with environment variables:
 | `DATA_DIR` | `./data` | Database directory |
 | `DISABLE_UI` | `false` | Disable the web UI when set to `true`, `1`, or `yes` |
 | `BLOCKBUSTERR_AUTH_TOKEN` | unset | Optional owner token (at least 32 characters); sign in with username `blockbusterr` |
+| `BLOCKBUSTERR_ALLOWED_HOSTS` | unset | Extra hostnames allowed when no owner token is set, comma separated, such as `blockbusterr.example.com` or `*.ts.net`; `*` turns the check off. See [Hostnames without an owner token](#hostnames-without-an-owner-token) |
 | `BLOCKBUSTERR_DRY_RUN` | `false` | Evaluate jobs and record decisions without sending content to Radarr, Sonarr, Jellyseerr, or Seerr |
 | `VERSION` | build metadata | Override displayed version metadata |
 | `COMMIT` | build metadata | Override displayed commit metadata |
@@ -266,6 +267,26 @@ docker run -d \
   -v $(pwd)/data:/app/data \
   ghcr.io/mahcks/blockbusterr:v2.0.2
 ```
+
+### Hostnames without an owner token
+
+When `BLOCKBUSTERR_AUTH_TOKEN` is not set, Blockbusterr only answers requests addressed to:
+
+- an IP address, such as `192.168.1.20:9090`
+- `localhost`
+- a local network name without dots, such as `nas:9090`
+- a name ending in `.local`, `.lan`, `.home`, `.home.arpa`, `.internal`, or `.localdomain`
+
+This stops a website you visit from pointing its own domain at your server to read or change your settings, an attack known as DNS rebinding.
+
+If you open Blockbusterr through any other name, such as a reverse-proxy domain or a Tailscale name, the page shows "Blockbusterr does not recognize the host". Add that name to `BLOCKBUSTERR_ALLOWED_HOSTS`:
+
+```yaml
+environment:
+  BLOCKBUSTERR_ALLOWED_HOSTS: "blockbusterr.example.com,*.ts.net"
+```
+
+Setting `BLOCKBUSTERR_AUTH_TOKEN` also works: with a token, every request needs the password, so the hostname is not checked.
 
 ## Health Check
 

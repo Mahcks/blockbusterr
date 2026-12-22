@@ -44,7 +44,7 @@ func (c *ExecutionCoordinator) Run(trigger context.Context, id string, run func(
 		return err
 	}
 	defer c.release(id, execution)
-	return run(runCtx)
+	return runRecovered(runCtx, id, run)
 }
 
 func (c *ExecutionCoordinator) Start(trigger context.Context, id string, run func(context.Context) error) error {
@@ -54,7 +54,7 @@ func (c *ExecutionCoordinator) Start(trigger context.Context, id string, run fun
 	}
 	go func() {
 		defer c.release(id, execution)
-		if err := run(runCtx); err != nil && !errors.Is(err, context.Canceled) {
+		if err := runRecovered(runCtx, id, run); err != nil && !errors.Is(err, context.Canceled) {
 			slog.Error("job execution failed", "job_id", id, "error", err)
 		}
 	}()

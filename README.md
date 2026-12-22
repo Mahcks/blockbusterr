@@ -87,7 +87,7 @@ docker run -d \
 
 Open `http://localhost:9090`, connect one discovery provider and one delivery target, then create and preview a job.
 
-Blockbusterr has no login requirement by default. Keep it on a trusted LAN, behind an authenticated reverse proxy or VPN, or set `BLOCKBUSTERR_AUTH_TOKEN` to a random value of at least 32 characters. The username is `blockbusterr`.
+Blockbusterr has no login requirement by default. Keep it on a trusted LAN, behind an authenticated reverse proxy or VPN, or set `BLOCKBUSTERR_AUTH_TOKEN` to a random value of at least 32 characters. The username is `blockbusterr`. Without a token, Blockbusterr only answers to IP addresses and local network names; if you reach it through a domain such as a reverse proxy, add that domain to `BLOCKBUSTERR_ALLOWED_HOSTS`.
 
 [Read the quick start](https://blockbusterr.dev/v2/getting-started/quickstart/) · [Installation options](https://blockbusterr.dev/v2/getting-started/installation/) · [Unraid, TrueNAS SCALE, and Portainer](https://blockbusterr.dev/v2/getting-started/deployment-platforms/) · [Upgrade from v1](https://blockbusterr.dev/v2/getting-started/upgrading-to-v2/)
 

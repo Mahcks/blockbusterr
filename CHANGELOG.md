@@ -2,6 +2,21 @@
 
 All notable changes to Blockbusterr are documented here. The project follows semantic versioning.
 
+## [Unreleased]
+
+### Security
+
+- Installations without `BLOCKBUSTERR_AUTH_TOKEN` now only answer requests addressed to an IP address, `localhost`, or a local network name. This blocks DNS-rebinding attacks, where a website pointed its own domain at the server to read or change settings. Reverse-proxy and other domains can be allowed with `BLOCKBUSTERR_ALLOWED_HOSTS`.
+- Updated go-sqlite3 to 1.14.55.
+
+### Fixed
+
+- An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
+
+### Validation
+
+- CI also runs weekly to catch newly published vulnerabilities between releases.
+
 ## [2.0.2] - 2026-12-21
 
 ### Security

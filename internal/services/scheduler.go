@@ -253,7 +253,10 @@ func (s *Scheduler) startJobScheduler(jc jobConfig) {
 				return
 			case <-ticker.C:
 				// Execute the job
-				jc.runFunc(jobCtx)
+				func() {
+					defer jobs.LogPanic(jc.id)
+					jc.runFunc(jobCtx)
+				}()
 
 				// If using cron, calculate next run time
 				if cronSchedule != nil {
