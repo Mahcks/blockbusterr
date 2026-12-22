@@ -246,7 +246,7 @@
         const style = typeStyles[job.type] || typeStyles['popular'];
         const isLegacy = job.id.startsWith('legacy_');
 		const source = job.source || 'trakt';
-		const sourceLabel = source === 'tmdb' ? 'TMDB' : capitalize(source);
+		const sourceText = sourceLabel(source);
 		const assignedRules = ruleSets.find(rules => rules.id === job.rule_set_id) || ruleSets.find(rules => rules.id === `default-${job.media === 'show' ? 'shows' : 'movies'}`);
 
         return `
@@ -263,7 +263,7 @@
                 <span class="mt-0.5 block truncate text-xs text-slate-500">${escapeHTML(capitalize(job.type))} · ${job.limit} items${job.selection_cycle === true ? ' · Ranked selection' : ''}</span>
               </span>
             </button>
-            <span class="job-row-value">${escapeHTML(sourceLabel)}</span>
+            <span class="job-row-value">${escapeHTML(sourceText)}</span>
             <span class="job-row-value">${job.media === 'movie' ? 'Movie' : 'TV show'}</span>
             <button type="button" class="job-filter-policy" data-action="open-job-filters" data-job-id="${escapeHTML(job.id)}" ${isLegacy ? 'disabled' : ''}>
               <span>${escapeHTML(assignedRules?.name || 'Rules unavailable')}</span>
@@ -299,6 +299,12 @@
           </article>
         `;
 	}).join('');
+  }
+
+  function sourceLabel(source) {
+    if (source === 'tmdb') return 'TMDB';
+    if (source === 'stevenlu') return 'Steven Lu';
+    return capitalize(source);
   }
 
   function capitalize(str) {
@@ -486,13 +492,15 @@
 	const currentSource = sourceSelect.value;
 	const sources = typeDef.sources || [];
 	const knownSources = typeDef.known_sources || sources;
-	sourceSelect.innerHTML = knownSources.map(source => `<option value="${source}" ${sources.includes(source) ? '' : 'disabled'}>${source === 'tmdb' ? 'TMDB' : capitalize(source)}${sources.includes(source) ? '' : ' — unavailable'}</option>`).join('');
+	sourceSelect.innerHTML = knownSources.map(source => `<option value="${source}" ${sources.includes(source) ? '' : 'disabled'}>${sourceLabel(source)}${sources.includes(source) ? '' : ' — unavailable'}</option>`).join('');
 	if (!sources.length) sourceSelect.insertAdjacentHTML('afterbegin', '<option value="" selected>No configured source available</option>');
 	if (sources.includes(currentSource)) sourceSelect.value = currentSource;
 	document.getElementById('custom-source-help').textContent = !sources.length
 	  ? (selectedType === 'list' ? 'List providers become selectable when Blockbusterr supports them and their settings are configured.' : 'Configure a supported discovery source in Settings to create this job.')
 	  : sourceSelect.value === 'simkl'
 	  ? 'Simkl attribution will be shown with sourced results.'
+	  : sourceSelect.value === 'stevenlu'
+	  ? 'Public list of popular movies, updated daily, with no account needed. Add a TMDB key in Settings so year, rating, and vote rules can check these movies.'
 	  : 'Only configured discovery sources are shown.';
 	listContainer.classList.toggle('hidden', selectedType !== 'list');
 	recommendationsContainer.classList.toggle('hidden', selectedType !== 'recommendations');
@@ -521,8 +529,9 @@
       window.renderLucideIcons(descriptionEl);
     }
 
-    // Update media type options based on supported media
-    const supportedMedia = typeDef.supported_media || ['movie', 'show'];
+    // Update media type options based on supported media, narrowed by source
+    const sourceMedia = typeDef.source_media?.[sourceSelect.value];
+    const supportedMedia = (typeDef.supported_media || ['movie', 'show']).filter(media => !sourceMedia || sourceMedia.includes(media));
     const currentMedia = mediaSelect.value;
     mediaSelect.innerHTML = '';
     if (supportedMedia.includes('movie')) {
@@ -823,7 +832,7 @@
     document.getElementById('modal-badges').innerHTML = `
       <span class="job-type-badge">${capitalize(job.type)}</span>
       <span class="job-type-badge ${job.media === 'movie' ? 'job-type-badge-movie' : 'job-type-badge-show'}">${job.media === 'movie' ? 'Movie' : 'TV Show'}</span>
-	  <span class="job-type-badge">${job.source === 'tmdb' ? 'TMDB' : capitalize(job.source || 'trakt')}</span>
+	  <span class="job-type-badge">${sourceLabel(job.source || 'trakt')}</span>
       ${isLegacy ? '<span class="job-type-badge job-type-badge-legacy">Legacy (Read-Only)</span>' : ''}
     `;
 
@@ -928,11 +937,11 @@
 	const currentSource = sourceSelect.value || currentJob?.source || 'trakt';
 	const sources = typeDef.sources || [];
 	const knownSources = typeDef.known_sources || sources;
-	sourceSelect.innerHTML = knownSources.map(source => `<option value="${source}" ${sources.includes(source) || source === currentSource ? '' : 'disabled'}>${source === 'tmdb' ? 'TMDB' : capitalize(source)}${sources.includes(source) ? '' : ' — unavailable'}</option>`).join('');
+	sourceSelect.innerHTML = knownSources.map(source => `<option value="${source}" ${sources.includes(source) || source === currentSource ? '' : 'disabled'}>${sourceLabel(source)}${sources.includes(source) ? '' : ' — unavailable'}</option>`).join('');
 	if (sources.includes(currentSource)) sourceSelect.value = currentSource;
 	else if (knownSources.includes(currentSource)) sourceSelect.value = currentSource;
 	document.getElementById('modal-source-help').textContent = sources.length
-	  ? (sourceSelect.value === 'simkl' ? 'Simkl attribution will be shown with sourced results.' : 'Only configured discovery sources are shown.')
+	  ? (sourceSelect.value === 'simkl' ? 'Simkl attribution will be shown with sourced results.' : sourceSelect.value === 'stevenlu' ? 'Public list of popular movies, updated daily, with no account needed. Add a TMDB key in Settings so year, rating, and vote rules can check these movies.' : 'Only configured discovery sources are shown.')
 	  : 'This job requires a discovery source that is not configured. Change its type or delete it.';
 	listContainer.classList.toggle('hidden', selectedType !== 'list');
 	recommendationsContainer.classList.toggle('hidden', selectedType !== 'recommendations');
@@ -948,8 +957,9 @@
 	  modalPeriod.value = currentJob.period;
 	}
 
-    // Update media type options based on supported media
-    const supportedMedia = typeDef.supported_media || ['movie', 'show'];
+    // Update media type options based on supported media, narrowed by source
+    const sourceMedia = typeDef.source_media?.[sourceSelect.value];
+    const supportedMedia = (typeDef.supported_media || ['movie', 'show']).filter(media => !sourceMedia || sourceMedia.includes(media));
     const currentMedia = mediaSelect.value;
     mediaSelect.innerHTML = '';
     if (supportedMedia.includes('movie')) {
@@ -1531,11 +1541,11 @@
 
   function renderPreview(data, filter) {
 	const source = data.source || 'trakt';
-	const sourceLabel = source === 'tmdb' ? 'TMDB' : capitalize(source);
+	const sourceText = sourceLabel(source);
 	const simklMostWatchedURL = data.media_type === 'show' ? 'https://simkl.com/tv/best-shows/most-watched' : 'https://simkl.com/movies/best-movies/most-watched';
 	document.getElementById('preview-source').innerHTML = source === 'simkl'
 	  ? `Most Watched on <a class="text-blue-400 hover:underline" href="${simklMostWatchedURL}" target="_blank" rel="noopener">Simkl</a>`
-	  : `Preview of what this job will fetch from ${sourceLabel}`;
+	  : `Preview of what this job will fetch from ${sourceText}`;
     const deliveryLabel = data.mode === 'jellyseerr' ? 'request' : 'add';
     const readyLabel = `Will ${deliveryLabel}`;
     const passedFilters = data.total_found - data.filtered_out;

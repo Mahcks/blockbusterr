@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Added
+
+- Steven Lu popular movies as a discovery source for Popular movie jobs ([#78](https://github.com/Mahcks/blockbusterr/issues/78)). It reads the same public feed as Radarr's StevenLu import list and needs no account or API key. With a TMDB API key, the year, rating, and votes the feed omits are filled in from TMDB.
+
 ### Security
 
 - Installations without `BLOCKBUSTERR_AUTH_TOKEN` now only answer requests addressed to an IP address, `localhost`, or a local network name. This blocks DNS-rebinding attacks, where a website pointed its own domain at the server to read or change settings. Reverse-proxy and other domains can be allowed with `BLOCKBUSTERR_ALLOWED_HOSTS`.
@@ -11,6 +15,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ### Fixed
 
+- On a new installation, creating a job before saving Settings now creates the configuration file instead of failing with "no config file path set".
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
 
 ### Validation

@@ -3,6 +3,7 @@ package jobs
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"github.com/mahcks/blockbusterr/config"
 	"github.com/mahcks/blockbusterr/internal/integrations"
@@ -15,6 +16,7 @@ type DiscoveryClient struct {
 	trakt    *integrations.Trakt
 	tmdb     *integrations.TMDB
 	simkl    *integrations.Simkl
+	stevenlu *integrations.StevenLu
 	list     ListSource
 }
 
@@ -41,6 +43,12 @@ func NewDiscoveryClient(cfg *config.Config, source string) (*DiscoveryClient, er
 		client.tmdb = integrations.NewTMDB(integrations.TMDBConfig{APIKey: cfg.TMDB.APIKey})
 	case enums.DiscoveryProviderSimkl:
 		client.simkl = integrations.NewSimkl(integrations.SimklConfig{ClientID: cfg.Simkl.ClientID})
+	case enums.DiscoveryProviderStevenLu:
+		client.stevenlu = integrations.NewStevenLu(integrations.StevenLuConfig{})
+		// The feed has no year, rating, or votes; TMDB fills them in when configured.
+		if cfg.TMDB.APIKey != "" {
+			client.tmdb = integrations.NewTMDB(integrations.TMDBConfig{APIKey: cfg.TMDB.APIKey})
+		}
 	}
 	return client, nil
 }
@@ -55,6 +63,8 @@ func IsProviderConfigured(cfg *config.Config, source string) bool {
 		return cfg.TMDB.APIKey != ""
 	case enums.DiscoveryProviderSimkl:
 		return cfg.Simkl.ClientID != ""
+	case enums.DiscoveryProviderStevenLu:
+		return true
 	default:
 		return false
 	}
@@ -143,6 +153,8 @@ func (d *DiscoveryClient) GetPopularMovies(ctx context.Context, limit int) ([]in
 		return d.tmdb.GetPopularMovies(ctx, limit)
 	case enums.DiscoveryProviderSimkl:
 		return d.simkl.GetMovies(ctx, "month", limit)
+	case enums.DiscoveryProviderStevenLu:
+		return d.getStevenLuMovies(ctx, limit)
 	default:
 		return nil, unsupported(d.provider, "popular movie")
 	}
@@ -273,4 +285,32 @@ func (d *DiscoveryClient) GetPlayedShows(ctx context.Context, period string, lim
 		return nil, unsupported(d.provider, "played show")
 	}
 	return d.trakt.GetPlayedShows(ctx, period, limit)
+}
+
+// getStevenLuMovies reads the Steven Lu feed and, when TMDB is configured,
+// fills in the details rules need. A TMDB failure keeps the feed's movies so
+// the job still runs; rules that need missing details reject those movies.
+func (d *DiscoveryClient) getStevenLuMovies(ctx context.Context, limit int) ([]integrations.Movie, error) {
+	movies, err := d.stevenlu.GetMovies(ctx, limit)
+	if err != nil || d.tmdb == nil {
+		return movies, err
+	}
+	if err := d.tmdb.HydrateMovies(ctx, movies); err != nil {
+		if ctx.Err() != nil {
+			return nil, ctx.Err()
+		}
+		slog.Warn("Some Steven Lu movies could not be completed from TMDB", "error", err)
+	}
+	return movies, nil
+}
+
+// ConfiguredDiscoveryProviders lists the discovery sources that can make requests.
+func ConfiguredDiscoveryProviders(cfg *config.Config) []string {
+	providers := make([]string, 0, 4)
+	for _, provider := range []enums.DiscoveryProvider{enums.DiscoveryProviderTrakt, enums.DiscoveryProviderTMDB, enums.DiscoveryProviderSimkl, enums.DiscoveryProviderStevenLu} {
+		if IsProviderConfigured(cfg, string(provider)) {
+			providers = append(providers, string(provider))
+		}
+	}
+	return providers
 }
