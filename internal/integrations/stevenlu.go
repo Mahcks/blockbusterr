@@ -10,9 +10,10 @@ import (
 	"time"
 )
 
-// StevenLuFeedURL is the public Steven Lu popular movies feed, the same one
-// Radarr's StevenLu import list reads. It needs no account or API key.
-const StevenLuFeedURL = "https://s3.amazonaws.com/popular-movies/movies.json"
+// StevenLuFeedURL is the public Steven Lu popular movies feed, the list behind
+// Radarr's StevenLu import list. It needs no account or API key. It moved here
+// from s3.amazonaws.com/popular-movies, which is no longer supported.
+const StevenLuFeedURL = "https://popular-movies-data.stevenlu.com/movies.json"
 
 // stevenLuBodyLimit caps the feed size; the list normally holds a few dozen movies.
 const stevenLuBodyLimit = 4 << 20

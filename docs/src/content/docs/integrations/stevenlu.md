@@ -30,6 +30,6 @@ The feed has no release year, rating, or vote count. If a **TMDB API key** is sa
 
 - **Steven Lu is missing from sources:** choose the **Popular** type and the **Movie** media type. It is not offered for shows or other job types.
 - **Every movie is rejected for rating or votes:** add a TMDB API key, or remove rating and vote requirements from the job's rule set.
-- **Connection error:** confirm that the Blockbusterr host can reach `s3.amazonaws.com`.
+- **Connection error:** confirm that the Blockbusterr host can reach `popular-movies-data.stevenlu.com`.
 
 See [Jobs](/concepts/jobs/) for scheduling and [Rules](/concepts/rules/) for interpreting filter results.
