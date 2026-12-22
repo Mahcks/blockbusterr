@@ -27,7 +27,9 @@ const child = spawn(containerImage ? 'docker' : binary, containerImage ? [
 ] : [], {
   stdio: 'inherit',
   env: {
-    ...process.env,
+    // Local app tests must not inherit real integration credentials. Docker
+    // receives only the explicitly listed -e arguments above.
+    ...(containerImage ? process.env : { PATH: process.env.PATH, HOME: process.env.HOME, TZ: 'UTC' }),
     CONFIG_PATH: dataDir,
     DATA_DIR: dataDir,
     BLOCKBUSTERR_DRY_RUN: 'true',
