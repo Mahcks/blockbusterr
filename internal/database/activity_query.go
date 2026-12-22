@@ -3,8 +3,6 @@ package database
 import (
 	"database/sql"
 	"encoding/json"
-	"fmt"
-	"sort"
 	"strings"
 	"time"
 
@@ -27,8 +25,8 @@ type ActivityQuery struct {
 	Offset    int
 	// Reason narrows rejected items to a specific rejectionReason() category
 	// (e.g. "Minimum Year"), matching what the rejection breakdown widget
-	// shows. It isn't a stored column, so it can't join the normal SQL WHERE
-	// clause - see queryActivityByReason.
+	// shows. It filters on the rejection_reason column, which is classified
+	// when an entry is written (see storedRejectionReason).
 	Reason string
 }
 
@@ -47,6 +45,11 @@ type ActivityPage struct {
 
 const activityColumns = "id, timestamp, run_id, job_id, job_type, media_type, title, language, year, tmdb_id, tvdb_id, imdb_id, poster_url, score, rank, status, message, filter_details"
 
+// activityGroupKey defines which Activity Entries collapse into one row when
+// deduplicating. It backs the generated group_key column (see
+// ensureActivityGroupKeyColumn), so queries read an indexed value instead of
+// rebuilding this string for every row. Changing it means dropping and
+// re-adding that column.
 const activityGroupKey = `media_type || '|' || CASE
 	WHEN media_type = 'movie' AND COALESCE(tmdb_id, 0) > 0 THEN 'tmdb:' || tmdb_id
 	WHEN media_type = 'show' AND COALESCE(tvdb_id, 0) > 0 THEN 'tvdb:' || tvdb_id
@@ -63,12 +66,15 @@ func (d *Database) QueryActivity(query ActivityQuery) (ActivityPage, error) {
 		// what status was also requested, rather than silently returning an
 		// empty page for a contradictory combination.
 		query.Status = string(enums.ActivityStatusRejected)
-		return d.queryActivityByReason(query)
 	}
 	where, args := activityWhere(query)
-	sortColumn := map[string]string{"score": "score", "year": "year", "title": "title COLLATE NOCASE"}[query.Sort]
+	sortColumn := map[string]string{"score": "score", "year": "year", "title": "title"}[query.Sort]
 	if sortColumn == "" {
 		sortColumn = "timestamp"
+	}
+	collate := ""
+	if sortColumn == "title" {
+		collate = " COLLATE NOCASE"
 	}
 	order := "DESC"
 	if strings.EqualFold(query.Order, "asc") {
@@ -81,7 +87,7 @@ func (d *Database) QueryActivity(query ActivityQuery) (ActivityPage, error) {
 			return ActivityPage{}, err
 		}
 		offset := boundedOffset(query.Offset, query.Limit, total)
-		rows, err := d.db.Query("SELECT "+activityColumns+" FROM activity_logs"+where+" ORDER BY "+sortColumn+" "+order+", id "+order+" LIMIT ? OFFSET ?", append(args, query.Limit, offset)...)
+		rows, err := d.db.Query("SELECT "+activityColumns+" FROM activity_logs"+where+" ORDER BY "+sortColumn+collate+" "+order+", id "+order+" LIMIT ? OFFSET ?", append(args, query.Limit, offset)...)
 		if err != nil {
 			return ActivityPage{}, err
 		}
@@ -96,18 +102,41 @@ func (d *Database) QueryActivity(query ActivityQuery) (ActivityPage, error) {
 		return ActivityPage{Groups: groups, Total: total, Offset: offset}, nil
 	}
 
-	cte := "WITH filtered AS (SELECT " + activityColumns + ", " + activityGroupKey + " AS group_key FROM activity_logs" + where + ")"
 	var total int
-	if err := d.db.QueryRow(cte+" SELECT COUNT(*) FROM (SELECT 1 FROM filtered GROUP BY group_key)", args...).Scan(&total); err != nil {
+	if err := d.db.QueryRow("SELECT COUNT(DISTINCT group_key) FROM "+groupCountSource(query)+where, args...).Scan(&total); err != nil {
 		return ActivityPage{}, err
 	}
 	offset := boundedOffset(query.Offset, query.Limit, total)
-	pageSQL := cte + `, ranked AS (
-		SELECT *, ROW_NUMBER() OVER (PARTITION BY group_key ORDER BY timestamp DESC, id DESC) AS row_number,
+
+	if sortColumn == "timestamp" && order == "DESC" {
+		groups, err := d.newestActivityGroups(query, where, args, offset)
+		if err != nil {
+			return ActivityPage{}, err
+		}
+		if err := d.loadActivityGroupHistory(groups, where, args); err != nil {
+			return ActivityPage{}, err
+		}
+		return ActivityPage{Groups: groups, Total: total, Offset: offset}, nil
+	}
+
+	// Rank within each group using only the indexed group_key, timestamp and
+	// id (plus the sort column), pick the page of group representatives, and
+	// only then load full rows for those few ids.
+	rankedColumns := "id, group_key, timestamp"
+	if sortColumn != "timestamp" {
+		rankedColumns += ", " + sortColumn
+	}
+	pageSQL := `WITH ranked AS (
+		SELECT ` + rankedColumns + `,
+			ROW_NUMBER() OVER (PARTITION BY group_key ORDER BY timestamp DESC, id DESC) AS row_number,
 			COUNT(*) OVER (PARTITION BY group_key) AS group_count
-		FROM filtered
-	) SELECT ` + activityColumns + `, group_key, group_count FROM ranked WHERE row_number = 1
-		ORDER BY ` + sortColumn + ` ` + order + `, id ` + order + ` LIMIT ? OFFSET ?`
+		FROM activity_logs` + where + `
+	), page AS (
+		SELECT id, group_key, group_count, ` + sortColumn + ` AS sort_value FROM ranked WHERE row_number = 1
+		ORDER BY ` + sortColumn + collate + ` ` + order + `, id ` + order + ` LIMIT ? OFFSET ?
+	) SELECT ` + qualifiedActivityColumns("a") + `, page.group_key, page.group_count
+	FROM page JOIN activity_logs a ON a.id = page.id
+	ORDER BY page.sort_value` + collate + ` ` + order + `, page.id ` + order
 	rows, err := d.db.Query(pageSQL, append(args, query.Limit, offset)...)
 	if err != nil {
 		return ActivityPage{}, err
@@ -117,158 +146,118 @@ func (d *Database) QueryActivity(query ActivityQuery) (ActivityPage, error) {
 		return ActivityPage{Groups: groups, Total: total, Offset: offset}, err
 	}
 
+	if err := d.loadActivityGroupHistory(groups, where, args); err != nil {
+		return ActivityPage{}, err
+	}
+	return ActivityPage{Groups: groups, Total: total, Offset: offset}, nil
+}
+
+// newestActivityGroups serves the default view (newest first) without ranking
+// every group. A group's representative is its newest entry, so walking
+// entries newest-first meets groups in page order: it stops once the page is
+// filled, reading about offset+limit entries instead of the whole history.
+func (d *Database) newestActivityGroups(query ActivityQuery, where string, args []any, offset int) ([]ActivityLogGroup, error) {
+	// Walk the timestamp index even when a filter has its own index: picking
+	// that one means sorting every match before the first row comes back. A
+	// run's entries are few, so its own index is the better walk there.
+	source := "activity_logs INDEXED BY idx_activity_timestamp"
+	if query.RunID != nil {
+		source = "activity_logs"
+	}
+	rows, err := d.db.Query("SELECT id, group_key FROM "+source+where+" ORDER BY timestamp DESC, id DESC", args...)
+	if err != nil {
+		return nil, err
+	}
+	seen := map[string]struct{}{}
+	ids := make([]any, 0, query.Limit)
+	for rows.Next() && len(seen) < offset+query.Limit {
+		var id int64
+		var key string
+		if err := rows.Scan(&id, &key); err != nil {
+			_ = rows.Close()
+			return nil, err
+		}
+		if _, ok := seen[key]; ok {
+			continue
+		}
+		seen[key] = struct{}{}
+		if len(seen) > offset {
+			ids = append(ids, id)
+		}
+	}
+	if err := rows.Close(); err != nil {
+		return nil, err
+	}
+	if err := rows.Err(); err != nil {
+		return nil, err
+	}
+	if len(ids) == 0 {
+		return []ActivityLogGroup{}, nil
+	}
+
+	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(ids)), ",")
+	detailRows, err := d.db.Query("SELECT "+activityColumns+", group_key, 0 FROM activity_logs WHERE id IN ("+placeholders+") ORDER BY timestamp DESC, id DESC", ids...)
+	if err != nil {
+		return nil, err
+	}
+	return scanActivityGroups(detailRows)
+}
+
+// loadActivityGroupHistory fills each group's History, newest first, and sets
+// Count from it.
+func (d *Database) loadActivityGroupHistory(groups []ActivityLogGroup, where string, args []any) error {
+	if len(groups) == 0 {
+		return nil
+	}
 	keys := make([]string, len(groups))
 	byKey := make(map[string]int, len(groups))
 	for index := range groups {
 		keys[index], byKey[groups[index].key] = groups[index].key, index
 	}
 	placeholders := strings.TrimSuffix(strings.Repeat("?,", len(keys)), ",")
+	historyWhere := " WHERE group_key IN (" + placeholders + ")"
+	if where != "" {
+		historyWhere = where + " AND group_key IN (" + placeholders + ")"
+	}
 	historyArgs := append(append([]any{}, args...), stringsToAny(keys)...)
-	historyRows, err := d.db.Query(cte+" SELECT "+activityColumns+", group_key FROM filtered WHERE group_key IN ("+placeholders+") ORDER BY timestamp DESC, id DESC", historyArgs...)
+	historyRows, err := d.db.Query("SELECT "+activityColumns+", group_key FROM activity_logs"+historyWhere+" ORDER BY timestamp DESC, id DESC", historyArgs...)
 	if err != nil {
-		return ActivityPage{}, err
+		return err
 	}
 	defer func() { _ = historyRows.Close() }()
 	for historyRows.Next() {
 		log, key, err := scanActivityLogWithKey(historyRows)
 		if err != nil {
-			return ActivityPage{}, err
+			return err
 		}
 		if index, ok := byKey[key]; ok {
 			groups[index].History = append(groups[index].History, log)
+			groups[index].Count = len(groups[index].History)
 		}
 	}
-	if err := historyRows.Err(); err != nil {
-		return ActivityPage{}, err
-	}
-	return ActivityPage{Groups: groups, Total: total, Offset: offset}, nil
+	return historyRows.Err()
 }
 
-// maxReasonScan bounds how many rejected rows queryActivityByReason will pull
-// into memory to classify. Rejection reasons aren't a stored column (see
-// rejectionReason), so filtering by one can't be pushed into SQL; this caps
-// the cost of doing it in Go instead for a self-hosted, single-tenant app.
-const maxReasonScan = 20000
-
-// queryActivityByReason mirrors QueryActivity's filtering/sorting/pagination/
-// grouping semantics, but for a Reason that only exists once rows are
-// classified in Go. It fetches the candidate rows ordered by recency (so
-// group representative/history selection matches QueryActivity's "latest
-// wins" rule exactly), classifies and filters them, then re-applies the
-// requested sort to the resulting groups before paginating.
-func (d *Database) queryActivityByReason(query ActivityQuery) (ActivityPage, error) {
-	where, args := activityWhere(query)
-	order := "DESC"
-	if strings.EqualFold(query.Order, "asc") {
-		order = "ASC"
+// groupCountSource picks how to count distinct groups. With no filter, or only
+// status/reason, the indexes hold group_key and answer it alone. A filter no
+// index covers makes the planner walk an index and read each row from it at
+// random, several times slower than one pass over the table, unless a run or
+// time range already narrows the rows to a few.
+func groupCountSource(query ActivityQuery) string {
+	uncovered := query.MediaType != "" || query.Job != "" || query.Language != "" || query.Search != ""
+	narrowed := query.RunID != nil || query.Start != nil || query.End != nil
+	if uncovered && !narrowed {
+		return "activity_logs NOT INDEXED"
 	}
-
-	rows, err := d.db.Query("SELECT "+activityColumns+" FROM activity_logs"+where+" ORDER BY timestamp DESC, id DESC LIMIT ?", append(append([]any{}, args...), maxReasonScan)...)
-	if err != nil {
-		return ActivityPage{}, err
-	}
-	logs, err := scanActivityLogs(rows)
-	if err != nil {
-		return ActivityPage{}, err
-	}
-
-	matched := make([]ActivityLog, 0, len(logs))
-	for _, log := range logs {
-		if rejectionReason(log.FilterDetails, log.Message) == query.Reason {
-			matched = append(matched, log)
-		}
-	}
-
-	if !query.Dedupe {
-		total := len(matched)
-		offset := boundedOffset(query.Offset, query.Limit, total)
-		end := min(offset+query.Limit, total)
-		page := matched[offset:end]
-		groups := make([]ActivityLogGroup, 0, len(page))
-		for _, log := range page {
-			groups = append(groups, ActivityLogGroup{Log: log, Count: 1, History: []ActivityLog{log}})
-		}
-		return ActivityPage{Groups: groups, Total: total, Offset: offset}, nil
-	}
-
-	// matched is already timestamp DESC, so the first row seen per key is the
-	// group representative and history accumulates in the right order - both
-	// match what the SQL grouping path (ROW_NUMBER partitioned by group_key
-	// ordered by timestamp DESC) does for QueryActivity.
-	byKey := map[string]*ActivityLogGroup{}
-	groups := make([]*ActivityLogGroup, 0, len(matched))
-	for _, log := range matched {
-		key := activityGroupKeyFor(log)
-		group, ok := byKey[key]
-		if !ok {
-			group = &ActivityLogGroup{Log: log, key: key}
-			byKey[key] = group
-			groups = append(groups, group)
-		}
-		group.Count++
-		group.History = append(group.History, log)
-	}
-
-	sortGroups(groups, query.Sort, order)
-
-	total := len(groups)
-	offset := boundedOffset(query.Offset, query.Limit, total)
-	end := min(offset+query.Limit, total)
-	page := make([]ActivityLogGroup, end-offset)
-	for i, group := range groups[offset:end] {
-		page[i] = *group
-	}
-	return ActivityPage{Groups: page, Total: total, Offset: offset}, nil
+	return "activity_logs"
 }
 
-func activityGroupKeyFor(log ActivityLog) string {
-	var idPart string
-	switch {
-	case log.MediaType == "movie" && log.TMDBID > 0:
-		idPart = fmt.Sprintf("tmdb:%d", log.TMDBID)
-	case log.MediaType == "show" && log.TVDBID > 0:
-		idPart = fmt.Sprintf("tvdb:%d", log.TVDBID)
-	case log.MediaType == "show" && log.TMDBID > 0:
-		idPart = fmt.Sprintf("tmdb:%d", log.TMDBID)
-	default:
-		idPart = fmt.Sprintf("%s:%d", strings.ToLower(log.Title), log.Year)
+func qualifiedActivityColumns(alias string) string {
+	columns := strings.Split(activityColumns, ", ")
+	for index := range columns {
+		columns[index] = alias + "." + columns[index]
 	}
-	key := log.MediaType + "|" + idPart + "|" + log.Status + "|" + log.JobType
-	if log.RunID > 0 {
-		key += fmt.Sprintf("|run:%d", log.RunID)
-	}
-	return key
-}
-
-// sortGroups re-orders group representatives in place. Groups arrive in
-// timestamp-DESC order (see queryActivityByReason); for the "timestamp" sort
-// that's already correct for DESC and just needs reversing for ASC.
-func sortGroups(groups []*ActivityLogGroup, field, order string) {
-	asc := order == "ASC"
-	less := func(i, j int) bool { return false }
-	switch field {
-	case "score":
-		less = func(i, j int) bool { return groups[i].Log.Score < groups[j].Log.Score }
-	case "year":
-		less = func(i, j int) bool { return groups[i].Log.Year < groups[j].Log.Year }
-	case "title":
-		less = func(i, j int) bool {
-			return strings.ToLower(groups[i].Log.Title) < strings.ToLower(groups[j].Log.Title)
-		}
-	default:
-		if asc {
-			for l, r := 0, len(groups)-1; l < r; l, r = l+1, r-1 {
-				groups[l], groups[r] = groups[r], groups[l]
-			}
-		}
-		return
-	}
-	sort.SliceStable(groups, func(i, j int) bool {
-		if asc {
-			return less(i, j)
-		}
-		return less(j, i)
-	})
+	return strings.Join(columns, ", ")
 }
 
 // rejectionFilterCheck mirrors jobs.FilterCheck's JSON shape without importing
@@ -278,13 +267,10 @@ type rejectionFilterCheck struct {
 	Passed bool   `json:"passed"`
 }
 
-// GetRejectionBreakdown tallies why rejected titles failed. It prefers the
-// exact filter recorded in filter_details at evaluation time over guessing
-// from the free-text message, which is fragile and can misclassify a title
-// whose own text happens to contain a keyword like "rating" or "genre".
-// Only entries logged before filter_details existed fall back to the message.
+// GetRejectionBreakdown tallies why rejected titles failed, from the reason
+// classified when each entry was written (see storedRejectionReason).
 func (d *Database) GetRejectionBreakdown() (int, map[string]int, error) {
-	rows, err := d.db.Query(`SELECT COALESCE(filter_details, ''), COALESCE(message, '') FROM activity_logs WHERE status = ?`, enums.ActivityStatusRejected)
+	rows, err := d.db.Query(`SELECT COALESCE(rejection_reason, ''), COUNT(*) FROM activity_logs WHERE status = ? GROUP BY 1`, enums.ActivityStatusRejected)
 	if err != nil {
 		return 0, nil, err
 	}
@@ -292,16 +278,37 @@ func (d *Database) GetRejectionBreakdown() (int, map[string]int, error) {
 
 	total, breakdown := 0, map[string]int{}
 	for rows.Next() {
-		var filterDetails, message string
-		if err := rows.Scan(&filterDetails, &message); err != nil {
+		var reason string
+		var count int
+		if err := rows.Scan(&reason, &count); err != nil {
 			return 0, nil, err
 		}
-		breakdown[rejectionReason(filterDetails, message)]++
-		total++
+		if reason == "" {
+			reason = "Other"
+		}
+		breakdown[reason] += count
+		total += count
 	}
 	return total, breakdown, rows.Err()
 }
 
+// storedRejectionReason is the rejection_reason value written with an
+// Activity Entry: its classified reason when rejected, otherwise NULL.
+func storedRejectionReason(status, filterDetails, message string) sql.NullString {
+	if status != string(enums.ActivityStatusRejected) {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: rejectionReason(filterDetails, message), Valid: true}
+}
+
+// rejectionReason classifies why a title was rejected. It prefers the exact
+// filter recorded in filter_details at evaluation time over guessing from the
+// free-text message, which is fragile and can misclassify a title whose own
+// text happens to contain a keyword like "rating" or "genre". Only entries
+// logged before filter_details existed fall back to the message.
+//
+// Results are stored in rejection_reason: bump rejectionReasonVersion when
+// this classification changes so existing entries are reclassified.
 func rejectionReason(filterDetails, message string) string {
 	if filterDetails != "" {
 		var checks []rejectionFilterCheck
@@ -390,6 +397,9 @@ func activityWhere(query ActivityQuery) (string, []any) {
 	}
 	if query.RunID != nil {
 		add("run_id = ?", *query.RunID)
+	}
+	if query.Reason != "" {
+		add("rejection_reason = ?", query.Reason)
 	}
 	if len(clauses) == 0 {
 		return "", args
