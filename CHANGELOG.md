@@ -12,6 +12,8 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Fixed
 
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
+- The Activity page stays fast with a long history. With about a year of Activity Entries (600,000), the default view loads in 0.05s instead of 3s, the rejection breakdown in 0.05s instead of 0.4s without reading every entry into memory, and status, reason and search filters in 0.15s or less. The first start after upgrading builds the new indexes, which takes a few seconds on large histories.
+- Auto-refresh on the Activity page pauses while the browser tab is hidden and catches up when it is shown again.
 
 ### Validation
 
