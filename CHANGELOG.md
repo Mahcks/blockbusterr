@@ -2,7 +2,7 @@
 
 All notable changes to Blockbusterr are documented here. The project follows semantic versioning.
 
-## [Unreleased]
+## [2.0.3] - 2026-12-21
 
 ### Security
 
