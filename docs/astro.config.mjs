@@ -124,6 +124,7 @@ export default defineConfig({
 						{ label: 'Jellyseerr/Seerr', slug: 'integrations/jellyseerr' },
 						{ label: 'TMDB (Optional)', slug: 'integrations/tmdb' },
 						{ label: 'Simkl (Optional)', slug: 'integrations/simkl' },
+						{ label: 'Steven Lu (Optional)', slug: 'integrations/stevenlu' },
 						{ label: 'MDBList (Optional)', slug: 'integrations/mdblist' },
 						{ label: 'Trakt (Optional)', slug: 'integrations/trakt' },
 						{ label: 'Letterboxd (Experimental)', slug: 'integrations/letterboxd' },

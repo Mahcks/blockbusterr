@@ -10,17 +10,19 @@ import (
 
 // JobTypeDefinition describes a job type that can be instantiated as a DynamicJob
 type JobTypeDefinition struct {
-	Type           string   `json:"type"`            // Internal type identifier
-	Name           string   `json:"name"`            // Display name
-	Description    string   `json:"description"`     // UI description
-	Source         string   `json:"source"`          // Data source: "trakt", "tmdb", etc.
-	Sources        []string `json:"sources"`         // Supported discovery sources.
-	KnownSources   []string `json:"known_sources"`   // Sources shown disabled until their adapter is available.
-	SupportedMedia []string `json:"supported_media"` // ["movie"], ["show"], or ["movie", "show"]
-	RequiresPeriod bool     `json:"requires_period"` // Whether this job type uses period parameter
-	IsSmartJob     bool     `json:"is_smart_job"`    // Whether this is a smart job with adaptive filters
-	DefaultLimit   int      `json:"default_limit"`   // Default limit value
-	MaxLimit       int      `json:"max_limit"`       // Maximum allowed limit
+	Type         string   `json:"type"`          // Internal type identifier
+	Name         string   `json:"name"`          // Display name
+	Description  string   `json:"description"`   // UI description
+	Source       string   `json:"source"`        // Data source: "trakt", "tmdb", etc.
+	Sources      []string `json:"sources"`       // Supported discovery sources.
+	KnownSources []string `json:"known_sources"` // Sources shown disabled until their adapter is available.
+	// SourceMedia narrows SupportedMedia for sources that only list some media, such as a movies-only feed.
+	SourceMedia    map[string][]string `json:"source_media,omitempty"`
+	SupportedMedia []string            `json:"supported_media"` // ["movie"], ["show"], or ["movie", "show"]
+	RequiresPeriod bool                `json:"requires_period"` // Whether this job type uses period parameter
+	IsSmartJob     bool                `json:"is_smart_job"`    // Whether this is a smart job with adaptive filters
+	DefaultLimit   int                 `json:"default_limit"`   // Default limit value
+	MaxLimit       int                 `json:"max_limit"`       // Maximum allowed limit
 }
 
 // JobTypeRegistry holds all available job type definitions
@@ -65,7 +67,8 @@ var JobTypeRegistry = map[string]JobTypeDefinition{
 		Name:           "Popular",
 		Description:    "Most popular content from the selected source",
 		Source:         "trakt",
-		Sources:        []string{"trakt", "tmdb", "simkl"},
+		Sources:        []string{"trakt", "tmdb", "simkl", "stevenlu"},
+		SourceMedia:    map[string][]string{"stevenlu": {"movie"}},
 		SupportedMedia: []string{"movie", "show"},
 		RequiresPeriod: false,
 		IsSmartJob:     false,
@@ -218,6 +221,16 @@ func SupportsSource(jobType, source string) bool {
 		source = definition.Source
 	}
 	return slices.Contains(definition.Sources, source)
+}
+
+// SupportsSourceMedia reports whether a job type's source lists the given media type.
+func SupportsSourceMedia(jobType, source, mediaType string) bool {
+	definition, ok := JobTypeRegistry[jobType]
+	if !ok {
+		return false
+	}
+	media, narrowed := definition.SourceMedia[source]
+	return !narrowed || slices.Contains(media, mediaType)
 }
 
 // SupportsMediaType checks if a job type supports a given media type

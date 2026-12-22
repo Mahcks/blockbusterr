@@ -59,6 +59,9 @@ func TestValidateDynamicJobSources(t *testing.T) {
 		{name: "MDBList public list", job: config.DynamicJob{Name: "MDBList", Type: "list", Source: "mdblist", MediaType: "movie", Limit: 50, List: &config.ListLocator{Kind: "public_list", ListID: "123"}}},
 		{name: "Letterboxd public list", job: config.DynamicJob{Name: "Letterboxd", Type: "list", Source: "letterboxd", MediaType: "movie", Limit: 50, List: &config.ListLocator{Kind: "public_list", Owner: "max", ListID: "weekend"}}},
 		{name: "Letterboxd owner required", job: config.DynamicJob{Name: "Letterboxd", Type: "list", Source: "letterboxd", MediaType: "movie", Limit: 50, List: &config.ListLocator{Kind: "public_list", ListID: "weekend"}}, wantErr: true},
+		{name: "Steven Lu popular movies", job: config.DynamicJob{Name: "Steven Lu", Type: "popular", Source: "stevenlu", MediaType: "movie", Limit: 50}},
+		{name: "Steven Lu has no shows", job: config.DynamicJob{Name: "Steven Lu", Type: "popular", Source: "stevenlu", MediaType: "show", Limit: 50}, wantErr: true},
+		{name: "Steven Lu only for popular", job: config.DynamicJob{Name: "Steven Lu", Type: "trending", Source: "stevenlu", MediaType: "movie", Limit: 50}, wantErr: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -67,6 +70,13 @@ func TestValidateDynamicJobSources(t *testing.T) {
 				t.Fatalf("validateDynamicJob() error = %v, wantErr %v", err, test.wantErr)
 			}
 		})
+	}
+}
+
+func TestValidateDynamicJobStevenLuWithoutCredentials(t *testing.T) {
+	job := config.DynamicJob{Name: "Steven Lu", Type: "popular", Source: "stevenlu", MediaType: "movie", Limit: 50}
+	if err := validateDynamicJob(&config.Config{}, job); err != nil {
+		t.Fatalf("Steven Lu needs no configuration: %v", err)
 	}
 }
 

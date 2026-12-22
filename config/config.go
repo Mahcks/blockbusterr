@@ -412,6 +412,18 @@ func (c *Config) Clone() (*Config, error) {
 	return clone, nil
 }
 
+// DefaultFilePath is where a new configuration file is created when none was
+// found at startup: the Docker data volume, then ./data, then the working directory.
+func DefaultFilePath() string {
+	if _, err := os.Stat("/app/data"); err == nil {
+		return "/app/data/config.yaml"
+	}
+	if _, err := os.Stat("./data"); err == nil {
+		return "./data/config.yaml"
+	}
+	return "./config.yaml"
+}
+
 // New creates a new Config instance with the given settings
 func New(version string) (*Config, error) {
 	configFileName := "config.yaml"
