@@ -21,7 +21,7 @@ import (
 func TestDeliveryFailureBudget(t *testing.T) {
 	for _, mode := range []string{"direct", "jellyseerr"} {
 		for _, media := range []string{"movie", "show"} {
-			for _, outcome := range []string{"disconnect", "malformed", "gateway", "rejected"} {
+			for _, outcome := range []string{"disconnect", "malformed", "gateway", "server-error", "timeout", "rejected", "unauthorized", "rate-limited"} {
 				t.Run(mode+"/"+media+"/"+outcome, func(t *testing.T) {
 					dir := t.TempDir()
 					db, err := database.New(dir)
@@ -47,6 +47,14 @@ func TestDeliveryFailureBudget(t *testing.T) {
 								_, _ = w.Write([]byte(`{"id":`))
 							case "gateway":
 								w.WriteHeader(http.StatusBadGateway)
+							case "server-error":
+								w.WriteHeader(http.StatusInternalServerError)
+							case "timeout":
+								w.WriteHeader(http.StatusRequestTimeout)
+							case "unauthorized":
+								w.WriteHeader(http.StatusUnauthorized)
+							case "rate-limited":
+								w.WriteHeader(http.StatusTooManyRequests)
 							case "rejected":
 								w.WriteHeader(http.StatusForbidden)
 							}
@@ -90,7 +98,7 @@ func TestDeliveryFailureBudget(t *testing.T) {
 						}
 					}
 					wantPosts, wantUsage := int32(1), 1
-					if outcome == "rejected" {
+					if outcome == "rejected" || outcome == "unauthorized" || outcome == "rate-limited" {
 						wantPosts, wantUsage = 2, 0
 					}
 					if posts.Load() != wantPosts {

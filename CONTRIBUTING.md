@@ -63,6 +63,10 @@ make assets-check   # Verify committed assets match their pinned sources
 
 The application serves compiled files from `web/static` and does not run Node.js in production. Ordinary Go development uses the committed assets. When templates, shared frontend JavaScript, Tailwind configuration, or frontend dependencies change, run `make assets` and commit the generated files.
 
+For generated setting combinations, fuzzing, failure injection and browser replay,
+run `npm run test:robustness`. See [the robustness testing guide](tests/README.md)
+for setup, longer runs and reproducing failures.
+
 ## Pull Request Process
 
 1. **Create a feature branch**
