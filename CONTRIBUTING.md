@@ -14,7 +14,7 @@ Thank you for your interest in contributing to Blockbusterr! This guide will hel
 
 ### Prerequisites
 
-- Go 1.25.13 or higher
+- Go 1.27.5 or higher
 - Node.js 24 or higher (only when changing frontend assets or documentation)
 - Docker (optional, for testing)
 - Git
@@ -62,6 +62,10 @@ make assets-check   # Verify committed assets match their pinned sources
 ```
 
 The application serves compiled files from `web/static` and does not run Node.js in production. Ordinary Go development uses the committed assets. When templates, shared frontend JavaScript, Tailwind configuration, or frontend dependencies change, run `make assets` and commit the generated files.
+
+For generated setting combinations, fuzzing, failure injection and browser replay,
+run `npm run test:robustness`. See [the robustness testing guide](tests/README.md)
+for setup, longer runs and reproducing failures.
 
 ## Pull Request Process
 

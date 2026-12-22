@@ -34,7 +34,7 @@ jobs:
       - name: Set up Go
         uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5
         with:
-          go-version: "1.25.13"
+          go-version: "1.27.5"
 
       - name: Set up Node.js
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
@@ -45,7 +45,7 @@ jobs:
       - name: Run golangci-lint
         uses: golangci/golangci-lint-action@ba0d7d2ec06a0ea1cb5fa41b2e4a3ab91d21278a # v9
         with:
-          version: v2.6
+          version: v2.16
           args: --timeout=5m
 
       - name: Check for modernization opportunities
@@ -66,6 +66,22 @@ jobs:
           npm run check:assets
           go test -race ./...
 
+      - name: Fuzz configuration and rules
+        run: |
+          go test ./config -run '^$' -fuzz '^FuzzConfigParse$' -fuzztime=15s -parallel=2
+          go test ./config -run '^$' -fuzz '^FuzzSyncInterval$' -fuzztime=15s -parallel=2
+          go test ./internal/filters -run '^$' -fuzz '^FuzzRuleCombinations$' -fuzztime=15s -parallel=2
+
+      - name: Save minimized fuzz failures
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fuzz-failures
+          path: |
+            config/testdata/fuzz/
+            internal/filters/testdata/fuzz/
+          if-no-files-found: ignore
+
       - name: Verify unattended v1 to v2 upgrade
         run: |
           docker build --build-arg VERSION="$RELEASE_TAG" -t blockbusterr:release-candidate .
@@ -78,6 +94,16 @@ jobs:
         run: |
           npx playwright install --with-deps chromium
           BLOCKBUSTERR_BROWSER_IMAGE=blockbusterr:release-candidate npm run test:browser
+        env:
+          ROBUSTNESS_SEED: ${{ github.run_id }}
+
+      - name: Save browser failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-failures
+          path: test-results/
+          if-no-files-found: ignore
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3
@@ -117,6 +143,6 @@ jobs:
           platforms: linux/amd64,linux/arm64
           tags: ${{ steps.tags.outputs.tags }}
           build-args: |
-            GOLANG_TAG=1.25.13-alpine
+            GOLANG_TAG=1.27.5-alpine
             VERSION=${{ steps.version.outputs.version }}
             COMMIT=${{ steps.release.outputs.commit }}
