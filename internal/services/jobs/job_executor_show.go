@@ -46,6 +46,7 @@ func (e *ShowJobExecutor) Execute(
 		} else {
 			e.currentRunID = runID
 			defer func() { e.currentRunID = 0 }()
+			defer failRunOnPanic(e.Database, runID)
 		}
 	}
 

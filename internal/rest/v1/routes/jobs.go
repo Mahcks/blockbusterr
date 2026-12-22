@@ -99,7 +99,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Trending movies job is disabled",
 				})
 			}
-			go jobs.RunTrendingMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunTrendingMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Trending movies job triggered",
 			})
@@ -110,7 +110,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Trending shows job is disabled",
 				})
 			}
-			go jobs.RunTrendingShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunTrendingShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Trending shows job triggered",
 			})
@@ -121,7 +121,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Popular movies job is disabled",
 				})
 			}
-			go jobs.RunPopularMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunPopularMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Popular movies job triggered",
 			})
@@ -132,7 +132,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Popular shows job is disabled",
 				})
 			}
-			go jobs.RunPopularShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunPopularShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Popular shows job triggered",
 			})
@@ -143,7 +143,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Box office job is disabled",
 				})
 			}
-			go jobs.RunBoxOffice(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunBoxOffice(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Box office job triggered",
 			})
@@ -154,7 +154,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Favorited movies job is disabled",
 				})
 			}
-			go jobs.RunFavoritedMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunFavoritedMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Favorited movies job triggered",
 			})
@@ -165,7 +165,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Played movies job is disabled",
 				})
 			}
-			go jobs.RunPlayedMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunPlayedMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Played movies job triggered",
 			})
@@ -176,7 +176,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Watched movies job is disabled",
 				})
 			}
-			go jobs.RunWatchedMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunWatchedMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Watched movies job triggered",
 			})
@@ -187,7 +187,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Collected movies job is disabled",
 				})
 			}
-			go jobs.RunCollectedMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunCollectedMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Collected movies job triggered",
 			})
@@ -198,7 +198,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Anticipated movies job is disabled",
 				})
 			}
-			go jobs.RunAnticipatedMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunAnticipatedMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Anticipated movies job triggered",
 			})
@@ -209,7 +209,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Favorited shows job is disabled",
 				})
 			}
-			go jobs.RunFavoritedShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunFavoritedShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Favorited shows job triggered",
 			})
@@ -220,7 +220,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Played shows job is disabled",
 				})
 			}
-			go jobs.RunPlayedShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunPlayedShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Played shows job triggered",
 			})
@@ -231,7 +231,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Watched shows job is disabled",
 				})
 			}
-			go jobs.RunWatchedShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunWatchedShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Watched shows job triggered",
 			})
@@ -242,7 +242,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Collected shows job is disabled",
 				})
 			}
-			go jobs.RunCollectedShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunCollectedShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Collected shows job triggered",
 			})
@@ -253,7 +253,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Anticipated shows job is disabled",
 				})
 			}
-			go jobs.RunAnticipatedShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunAnticipatedShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Anticipated shows job triggered",
 			})
@@ -264,7 +264,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Smart popular movies job is disabled",
 				})
 			}
-			go jobs.RunSmartPopularMovies(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunSmartPopularMovies(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Smart popular movies job triggered",
 			})
@@ -275,7 +275,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 					"error": "Smart popular shows job is disabled",
 				})
 			}
-			go jobs.RunSmartPopularShows(cfg, gctx.Database(), dryRun)
+			jobs.Go(jobName, func() { jobs.RunSmartPopularShows(cfg, gctx.Database(), dryRun) })
 			return c.JSON(fiber.Map{
 				"message": "Smart popular shows job triggered",
 			})

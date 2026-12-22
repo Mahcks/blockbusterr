@@ -5,6 +5,10 @@ on:
     branches: [main, release/v2.0.0]
   pull_request:
     branches: [main, release/v2.0.0]
+  schedule:
+    # Weekly, so newly published vulnerabilities in Go or dependencies are caught between releases.
+    - cron: "17 6 * * 1"
+  workflow_dispatch:
 
 jobs:
   lint:

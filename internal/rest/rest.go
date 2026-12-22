@@ -10,6 +10,7 @@ import (
 	"github.com/gofiber/fiber/v2"
 	"github.com/gofiber/fiber/v2/log"
 	"github.com/gofiber/fiber/v2/middleware/logger"
+	fiberrecover "github.com/gofiber/fiber/v2/middleware/recover"
 	htmlEngine "github.com/gofiber/template/html/v2"
 	"github.com/mahcks/blockbusterr/internal/global"
 	"github.com/mahcks/blockbusterr/internal/middleware"
@@ -64,6 +65,9 @@ func New(gctx global.Context) error {
 		},
 	})
 
+	// Turn a panic in a request handler into a 500 response instead of stopping the server.
+	app.Use(fiberrecover.New(fiberrecover.Config{EnableStackTrace: true}))
+
 	app.Use(logger.New(logger.Config{
 		Format: "[${ip}]:${port} ${status} - ${method} ${path}\n",
 	}))
@@ -78,6 +82,9 @@ func New(gctx global.Context) error {
 	})
 
 	ownerToken := strings.TrimSpace(os.Getenv("BLOCKBUSTERR_AUTH_TOKEN"))
+	if ownerToken == "" {
+		app.Use(middleware.TrustedHosts(os.Getenv(middleware.AllowedHostsEnv)))
+	}
 	app.Use(middleware.SameOriginMutations())
 	if ownerToken == "" {
 		log.Warn("Owner authentication is disabled; keep Blockbusterr on a trusted network")
