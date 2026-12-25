@@ -205,3 +205,77 @@ func TestTMDBShowCountryAcrossSources(t *testing.T) {
 		})
 	}
 }
+
+func TestTMDBCertificationEnrichmentReportsEachFailure(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/3/movie/404" {
+			return jsonResponse(http.StatusNotFound, `{"status_code":34}`), nil
+		}
+		return jsonResponse(http.StatusOK, `{"release_dates":{"results":[{"iso_3166_1":"US","release_dates":[{"certification":"PG"}]}]}}`), nil
+	})
+	movies := []Movie{{IDs: IDs{TMDB: 10}}, {IDs: IDs{TMDB: 404}}, {IDs: IDs{TMDB: 11}}}
+	err := client.EnrichMovieCertifications(t.Context(), movies)
+	partial, ok := err.(*PartialLookupError)
+	if !ok || partial.Failed != 1 || partial.Titles != 3 || !IsPartialLookup(err) {
+		t.Fatalf("error = %#v, want a partial failure of 1 in 3", err)
+	}
+	if len(movies[0].Certifications) != 1 || len(movies[1].Certifications) != 0 || len(movies[2].Certifications) != 1 {
+		t.Fatalf("certifications = %+v; found titles should keep theirs", movies)
+	}
+}
+
+// TestTMDBDiscoveryKeepsTitlesWhoseDetailsFail covers the trending, popular
+// and recommendation lists, which look up every title's details while
+// listing: one failed lookup must not drop the list.
+func TestTMDBDiscoveryKeepsTitlesWhoseDetailsFail(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Path {
+		case "/3/trending/movie/day":
+			return jsonResponse(http.StatusOK, `{"page":1,"total_pages":1,"results":[{"id":10,"title":"Found"},{"id":503,"title":"Unavailable"}]}`), nil
+		case "/3/movie/503":
+			return jsonResponse(http.StatusServiceUnavailable, `{"status_code":11}`), nil
+		}
+		return jsonResponse(http.StatusOK, `{"runtime":100,"imdb_id":"tt0000010"}`), nil
+	})
+	movies, err := client.GetTrendingMovies(t.Context(), 10)
+	if !IsPartialLookup(err) {
+		t.Fatalf("error = %v, want a partial lookup failure", err)
+	}
+	if len(movies) != 2 || movies[0].Runtime != 100 || movies[1].Title != "Unavailable" || movies[1].Runtime != 0 {
+		t.Fatalf("movies = %+v; both should be listed, only the found one with details", movies)
+	}
+
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/3/trending/movie/day" {
+			return jsonResponse(http.StatusOK, `{"page":1,"total_pages":1,"results":[{"id":10},{"id":11}]}`), nil
+		}
+		return jsonResponse(http.StatusUnauthorized, `{"status_code":7}`), nil
+	})
+	if _, err := client.GetTrendingMovies(t.Context(), 10); err == nil || IsPartialLookup(err) {
+		t.Fatalf("every lookup failing = %v, want a full failure", err)
+	}
+}
+
+// TestCertificationRetryOfAFailedTitleIsPartial covers the certification step
+// after a TMDB list: only the title whose lookup already failed is looked up
+// again, and its failing again is partial because the others have theirs.
+func TestCertificationRetryOfAFailedTitleIsPartial(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusServiceUnavailable, `{"status_code":11}`), nil
+	})
+	found := []Certification{{Value: "R", Country: "US", Source: "tmdb"}}
+	movies := []Movie{{IDs: IDs{TMDB: 1}, Certifications: found}, {IDs: IDs{TMDB: 2}}, {IDs: IDs{TMDB: 3}, Certifications: found}}
+	if err := client.EnrichMovieCertifications(t.Context(), movies); !IsPartialLookup(err) {
+		t.Fatalf("error = %v, want partial: two of three titles have certifications", err)
+	}
+	shows := []Show{{IDs: IDs{TMDB: 1}, Certifications: found}, {IDs: IDs{TMDB: 2}}}
+	if err := client.EnrichShowCertifications(t.Context(), shows); !IsPartialLookup(err) {
+		t.Fatalf("show error = %v, want partial", err)
+	}
+	if err := client.EnrichMovieCertifications(t.Context(), []Movie{{IDs: IDs{TMDB: 2}}, {IDs: IDs{TMDB: 4}}}); err == nil || IsPartialLookup(err) {
+		t.Fatalf("no title with certifications = %v, want a full failure", err)
+	}
+}
