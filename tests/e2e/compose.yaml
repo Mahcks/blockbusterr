@@ -1,0 +1,55 @@
+# End-to-end test environment: Blockbusterr's Docker image against real,
+# empty, throwaway Radarr, Sonarr, Jellyfin and Seerr, with a fake TMDB for
+# discovery. Run it with scripts/test-e2e.sh, which also tears it down.
+#
+# Every port is published on 127.0.0.1 only, on a port Docker picks.
+# Service versions can be overridden for a version matrix, e.g.
+# E2E_RADARR_IMAGE=lscr.io/linuxserver/radarr:latest.
+
+x-servarr-env: &servarr-env
+  PUID: "1000"
+  PGID: "1000"
+  TZ: Etc/UTC
+
+services:
+  blockbusterr:
+    image: ${E2E_BLOCKBUSTERR_IMAGE:-blockbusterr:e2e}
+    environment:
+      BLOCKBUSTERR_TMDB_API_URL: http://faketmdb:8080
+    ports: ["127.0.0.1::9090"]
+    tmpfs: ["/app/data:uid=10001,gid=10001,mode=0700"]
+    depends_on: [faketmdb]
+
+  faketmdb:
+    build: ./faketmdb
+    ports: ["127.0.0.1::8080"]
+
+  radarr:
+    image: ${E2E_RADARR_IMAGE:-lscr.io/linuxserver/radarr:version-7.0.3.10918}
+    environment:
+      <<: *servarr-env
+      RADARR__AUTH__APIKEY: e2eradarrkey000000000000000000000
+      RADARR__AUTH__METHOD: External
+    ports: ["127.0.0.1::7878"]
+    tmpfs: ["/movies:mode=1777"]
+
+  sonarr:
+    image: ${E2E_SONARR_IMAGE:-lscr.io/linuxserver/sonarr:version-4.0.20.3014}
+    environment:
+      <<: *servarr-env
+      SONARR__AUTH__APIKEY: e2esonarrkey000000000000000000000
+      SONARR__AUTH__METHOD: External
+    ports: ["127.0.0.1::8989"]
+    tmpfs: ["/tv:mode=1777"]
+
+  jellyfin:
+    image: ${E2E_JELLYFIN_IMAGE:-lscr.io/linuxserver/jellyfin:12.4ubu2604-ls65}
+    environment: *servarr-env
+    ports: ["127.0.0.1::8096"]
+
+  seerr:
+    image: ${E2E_SEERR_IMAGE:-ghcr.io/seerr-team/seerr:v3.5.2}
+    environment:
+      TZ: Etc/UTC
+    ports: ["127.0.0.1::5055"]
+    depends_on: [jellyfin, radarr, sonarr]

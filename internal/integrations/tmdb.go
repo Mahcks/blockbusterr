@@ -8,17 +8,31 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"os"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 )
 
-const (
-	TMDBAPIBaseURL   = "https://api.themoviedb.org/3"
-	TMDBAPIv4BaseURL = "https://api.themoviedb.org/4"
-	TMDBImageBaseURL = "https://image.tmdb.org/t/p/w500"
+const TMDBImageBaseURL = "https://image.tmdb.org/t/p/w500"
+
+// TMDBAPIOverrideEnv points TMDB requests at another server with the same
+// API, such as the fake TMDB the end-to-end tests run (tests/e2e). Unset, the
+// real TMDB is used.
+const TMDBAPIOverrideEnv = "BLOCKBUSTERR_TMDB_API_URL"
+
+var (
+	TMDBAPIBaseURL   = tmdbAPIBase("3")
+	TMDBAPIv4BaseURL = tmdbAPIBase("4")
 )
+
+func tmdbAPIBase(version string) string {
+	if override := strings.TrimRight(strings.TrimSpace(os.Getenv(TMDBAPIOverrideEnv)), "/"); override != "" {
+		return override + "/" + version
+	}
+	return "https://api.themoviedb.org/" + version
+}
 
 // TMDB is the client for interacting with TMDB API
 type TMDB struct {
