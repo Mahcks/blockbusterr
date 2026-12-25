@@ -10,7 +10,7 @@ import (
 
 func TestTolerateLookups(t *testing.T) {
 	gone := errors.New("movie 1 certification enrichment failed: TMDB request failed with status 404")
-	partial := &integrations.PartialLookupError{Failed: 1, Attempted: 20, Err: gone}
+	partial := &integrations.PartialLookupError{Failed: 1, Titles: 20, Err: gone}
 	if err := tolerateLookups(partial, "movie"); err != nil {
 		t.Fatalf("one failed lookup out of 20 should not fail the job: %v", err)
 	}

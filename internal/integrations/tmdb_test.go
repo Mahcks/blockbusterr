@@ -217,7 +217,7 @@ func TestTMDBCertificationEnrichmentReportsEachFailure(t *testing.T) {
 	movies := []Movie{{IDs: IDs{TMDB: 10}}, {IDs: IDs{TMDB: 404}}, {IDs: IDs{TMDB: 11}}}
 	err := client.EnrichMovieCertifications(t.Context(), movies)
 	partial, ok := err.(*PartialLookupError)
-	if !ok || partial.Failed != 1 || partial.Attempted != 3 || !IsPartialLookup(err) {
+	if !ok || partial.Failed != 1 || partial.Titles != 3 || !IsPartialLookup(err) {
 		t.Fatalf("error = %#v, want a partial failure of 1 in 3", err)
 	}
 	if len(movies[0].Certifications) != 1 || len(movies[1].Certifications) != 0 || len(movies[2].Certifications) != 1 {
@@ -255,5 +255,27 @@ func TestTMDBDiscoveryKeepsTitlesWhoseDetailsFail(t *testing.T) {
 	})
 	if _, err := client.GetTrendingMovies(t.Context(), 10); err == nil || IsPartialLookup(err) {
 		t.Fatalf("every lookup failing = %v, want a full failure", err)
+	}
+}
+
+// TestCertificationRetryOfAFailedTitleIsPartial covers the certification step
+// after a TMDB list: only the title whose lookup already failed is looked up
+// again, and its failing again is partial because the others have theirs.
+func TestCertificationRetryOfAFailedTitleIsPartial(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return jsonResponse(http.StatusServiceUnavailable, `{"status_code":11}`), nil
+	})
+	found := []Certification{{Value: "R", Country: "US", Source: "tmdb"}}
+	movies := []Movie{{IDs: IDs{TMDB: 1}, Certifications: found}, {IDs: IDs{TMDB: 2}}, {IDs: IDs{TMDB: 3}, Certifications: found}}
+	if err := client.EnrichMovieCertifications(t.Context(), movies); !IsPartialLookup(err) {
+		t.Fatalf("error = %v, want partial: two of three titles have certifications", err)
+	}
+	shows := []Show{{IDs: IDs{TMDB: 1}, Certifications: found}, {IDs: IDs{TMDB: 2}}}
+	if err := client.EnrichShowCertifications(t.Context(), shows); !IsPartialLookup(err) {
+		t.Fatalf("show error = %v, want partial", err)
+	}
+	if err := client.EnrichMovieCertifications(t.Context(), []Movie{{IDs: IDs{TMDB: 2}}, {IDs: IDs{TMDB: 4}}}); err == nil || IsPartialLookup(err) {
+		t.Fatalf("no title with certifications = %v, want a full failure", err)
 	}
 }

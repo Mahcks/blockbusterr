@@ -311,7 +311,7 @@ func (t *TMDB) enrichShows(ctx context.Context, shows []Show) error {
 		})
 	}
 	waitGroup.Wait()
-	return lookupResult(ctx, enrichmentErrors, attempted)
+	return lookupResult(ctx, enrichmentErrors, attempted, 0)
 }
 
 func (t *TMDB) EnrichMovieCertifications(ctx context.Context, movies []Movie) error {
@@ -323,9 +323,13 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 	semaphore := make(chan struct{}, 8)
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
-	attempted := 0
+	attempted, known := 0, 0
 	for index := range movies {
-		if movies[index].IDs.TMDB <= 0 || (!includeMetadata && len(movies[index].Certifications) > 0) {
+		if movies[index].IDs.TMDB <= 0 {
+			continue
+		}
+		if !includeMetadata && len(movies[index].Certifications) > 0 {
+			known++
 			continue
 		}
 		attempted++
@@ -348,7 +352,7 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 		})
 	}
 	waitGroup.Wait()
-	return lookupResult(ctx, enrichmentErrors, attempted)
+	return lookupResult(ctx, enrichmentErrors, attempted, known)
 }
 
 func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error {
@@ -356,9 +360,13 @@ func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error
 	semaphore := make(chan struct{}, 8)
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
-	attempted := 0
+	attempted, known := 0, 0
 	for index := range shows {
-		if shows[index].IDs.TMDB <= 0 || len(shows[index].Certifications) > 0 {
+		if shows[index].IDs.TMDB <= 0 {
+			continue
+		}
+		if len(shows[index].Certifications) > 0 {
+			known++
 			continue
 		}
 		attempted++
@@ -376,7 +384,7 @@ func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error
 		})
 	}
 	waitGroup.Wait()
-	return lookupResult(ctx, enrichmentErrors, attempted)
+	return lookupResult(ctx, enrichmentErrors, attempted, known)
 }
 
 func movieCertifications(details tmdbMovieCertifications) []Certification {
@@ -513,12 +521,12 @@ func (t *TMDB) GetShowPosterURL(ctx context.Context, tmdbID int) (string, error)
 // what their list provided: no runtime, IMDb ID or certifications. Callers
 // treat it as a warning; any other error means the lookups as a whole failed.
 type PartialLookupError struct {
-	Failed, Attempted int
-	Err               error // The failed lookups, joined.
+	Failed, Titles int
+	Err            error // The failed lookups, joined.
 }
 
 func (e *PartialLookupError) Error() string {
-	return fmt.Sprintf("%d of %d TMDB detail lookups failed: %v", e.Failed, e.Attempted, e.Err)
+	return fmt.Sprintf("TMDB details could not be looked up for %d of %d titles: %v", e.Failed, e.Titles, e.Err)
 }
 
 func (e *PartialLookupError) Unwrap() error { return e.Err }
@@ -544,10 +552,12 @@ func IsPartialLookup(err error) bool {
 	return len(joined.Unwrap()) > 0
 }
 
-// lookupResult turns the failures of attempted detail lookups into an error:
-// none, a PartialLookupError when some succeeded, or the joined failures when
-// all failed, which points at the key or TMDB itself rather than single titles.
-func lookupResult(ctx context.Context, failures []error, attempted int) error {
+// lookupResult turns failed detail lookups into an error: none, a
+// PartialLookupError when other titles have their details, or the joined
+// failures when no title does, which points at the key or TMDB itself rather
+// than single titles. known counts titles that needed no lookup because they
+// already had the details, such as certifications found while listing.
+func lookupResult(ctx context.Context, failures []error, attempted, known int) error {
 	if len(failures) == 0 {
 		return nil
 	}
@@ -555,8 +565,8 @@ func lookupResult(ctx context.Context, failures []error, attempted int) error {
 		return err
 	}
 	joined := errors.Join(failures...)
-	if len(failures) < attempted {
-		return &PartialLookupError{Failed: len(failures), Attempted: attempted, Err: joined}
+	if titles := attempted + known; len(failures) < titles {
+		return &PartialLookupError{Failed: len(failures), Titles: titles, Err: joined}
 	}
 	return joined
 }
