@@ -16,6 +16,8 @@ services:
     image: ${E2E_BLOCKBUSTERR_IMAGE:-blockbusterr:e2e}
     environment:
       BLOCKBUSTERR_TMDB_API_URL: http://faketmdb:8080
+      # TestDryRunChangesNothing recreates the container with this set.
+      BLOCKBUSTERR_DRY_RUN: ${E2E_DRY_RUN:-false}
     ports: ["127.0.0.1::9090"]
     tmpfs: ["/app/data:uid=10001,gid=10001,mode=0700"]
     depends_on: [faketmdb]
