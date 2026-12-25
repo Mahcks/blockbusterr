@@ -12,6 +12,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Fixed
 
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
+- A job preview now stops where the run stops: past the job's delivery limit or the global delivery limit, titles show as skipped with the reason, instead of every accepted title being counted as ready.
 
 ### Validation
 
