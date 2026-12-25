@@ -16,6 +16,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Validation
 
 - CI also runs weekly to catch newly published vulnerabilities between releases.
+- Added end-to-end tests that run Blockbusterr against real Radarr, Sonarr, Jellyfin and Seerr containers on every pull request: adding movies and shows, Seerr requests, delivery limits, repeat policies, outages, wrong keys, connection tests, dry run, and that previews match what a run does.
 
 ## [2.0.2] - 2026-12-21
 

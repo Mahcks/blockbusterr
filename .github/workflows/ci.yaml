@@ -181,3 +181,25 @@ jobs:
           name: browser-failures
           path: test-results/
           if-no-files-found: ignore
+
+  e2e:
+    name: End-to-end tests (Radarr, Sonarr, Seerr, Jellyfin)
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.27.5"
+
+      - name: Run against real Radarr, Sonarr, Seerr and Jellyfin containers
+        run: scripts/test-e2e.sh
+
+      - name: Save e2e failure evidence
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-failures
+          path: test-results/e2e/
+          if-no-files-found: ignore
