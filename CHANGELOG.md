@@ -12,6 +12,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Fixed
 
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
+- Shows added to Sonarr by a job now use season folders, as Sonarr does by default and as adding from Activity already did. Shows added by earlier versions keep their setting; change it in Sonarr's series editor if needed.
 
 ### Validation
 

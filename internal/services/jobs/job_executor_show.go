@@ -327,6 +327,9 @@ func (e *ShowJobExecutor) executeShowsDirect(
 		series.QualityProfileID = e.Config.Sonarr.QualityProfile
 		series.Monitored = true
 		series.RootFolderPath = e.Config.Sonarr.RootFolder
+		// Sonarr's own default, and what adding from Activity does. Unset, the
+		// JSON false puts every episode in the series folder.
+		series.SeasonFolder = true
 		if jobConfig.SeriesType != "" {
 			series.SeriesType = jobConfig.SeriesType
 		}

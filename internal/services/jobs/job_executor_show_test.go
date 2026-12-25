@@ -1,6 +1,7 @@
 package jobs
 
 import (
+	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
@@ -98,5 +99,41 @@ func TestMatchingSonarrSeriesRejectsConflictingIdentity(t *testing.T) {
 		if series, ok := matchingSonarrSeries(show, []integrations.SonarrSeries{{Title: show.Title, Year: show.Year, TvdbID: 456, TmdbID: 99}}); ok {
 			t.Fatalf("matched conflicting IDs: %+v", series)
 		}
+	}
+}
+
+func TestDirectShowDeliveryUsesSeasonFolders(t *testing.T) {
+	db, err := database.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+	var added integrations.SonarrSeries
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodPost && r.URL.Path == "/api/v3/series":
+			if err := json.NewDecoder(r.Body).Decode(&added); err != nil {
+				t.Error(err)
+			}
+			w.WriteHeader(http.StatusCreated)
+			_, _ = w.Write([]byte(`{"id":1,"title":"Delivered","tvdbId":123}`))
+		case r.URL.Path == "/api/v3/series/lookup":
+			_, _ = w.Write([]byte(`[{"title":"Delivered","tvdbId":123}]`))
+		default:
+			_, _ = w.Write([]byte(`[]`))
+		}
+	}))
+	t.Cleanup(server.Close)
+	cfg := &config.Config{}
+	cfg.Sonarr.URL, cfg.Sonarr.QualityProfile, cfg.Sonarr.RootFolder = server.URL, 4, "/tv"
+	job := JobConfig{JobID: "folders", JobName: "Folders", MediaType: "show", Mode: "direct", RepeatPolicy: string(enums.RepeatPolicyImmediate)}
+	executor := &ShowJobExecutor{Config: cfg, Database: db}
+	show := integrations.Show{Title: "Delivered", IDs: integrations.IDs{TMDB: 42, TVDB: 123}}
+	if err := executor.executeShowsDirect(t.Context(), job, []integrations.Show{show}, nil); err != nil {
+		t.Fatal(err)
+	}
+	if !added.SeasonFolder || added.RootFolderPath != "/tv" || added.QualityProfileID != 4 {
+		t.Fatalf("added %+v, want season folders in /tv with profile 4", added)
 	}
 }
