@@ -283,10 +283,12 @@ func (t *TMDB) enrichShows(ctx context.Context, shows []Show) error {
 	var waitGroup sync.WaitGroup
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
+	attempted := 0
 	for index := range shows {
 		if shows[index].IDs.TMDB <= 0 {
 			continue
 		}
+		attempted++
 		waitGroup.Go(func() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
@@ -309,7 +311,7 @@ func (t *TMDB) enrichShows(ctx context.Context, shows []Show) error {
 		})
 	}
 	waitGroup.Wait()
-	return errors.Join(enrichmentErrors...)
+	return lookupResult(ctx, enrichmentErrors, attempted)
 }
 
 func (t *TMDB) EnrichMovieCertifications(ctx context.Context, movies []Movie) error {
@@ -321,10 +323,12 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 	semaphore := make(chan struct{}, 8)
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
+	attempted := 0
 	for index := range movies {
 		if movies[index].IDs.TMDB <= 0 || (!includeMetadata && len(movies[index].Certifications) > 0) {
 			continue
 		}
+		attempted++
 		waitGroup.Go(func() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
@@ -344,7 +348,7 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 		})
 	}
 	waitGroup.Wait()
-	return errors.Join(enrichmentErrors...)
+	return lookupResult(ctx, enrichmentErrors, attempted)
 }
 
 func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error {
@@ -352,10 +356,12 @@ func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error
 	semaphore := make(chan struct{}, 8)
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
+	attempted := 0
 	for index := range shows {
 		if shows[index].IDs.TMDB <= 0 || len(shows[index].Certifications) > 0 {
 			continue
 		}
+		attempted++
 		waitGroup.Go(func() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
@@ -370,7 +376,7 @@ func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error
 		})
 	}
 	waitGroup.Wait()
-	return errors.Join(enrichmentErrors...)
+	return lookupResult(ctx, enrichmentErrors, attempted)
 }
 
 func movieCertifications(details tmdbMovieCertifications) []Certification {
@@ -500,4 +506,57 @@ func (t *TMDB) GetShowPosterURL(ctx context.Context, tmdbID int) (string, error)
 	}
 
 	return "", nil
+}
+
+// PartialLookupError reports TMDB detail lookups that failed for some titles
+// but not all, such as a title TMDB has since removed. Those titles keep only
+// what their list provided: no runtime, IMDb ID or certifications. Callers
+// treat it as a warning; any other error means the lookups as a whole failed.
+type PartialLookupError struct {
+	Failed, Attempted int
+	Err               error // The failed lookups, joined.
+}
+
+func (e *PartialLookupError) Error() string {
+	return fmt.Sprintf("%d of %d TMDB detail lookups failed: %v", e.Failed, e.Attempted, e.Err)
+}
+
+func (e *PartialLookupError) Unwrap() error { return e.Err }
+
+// IsPartialLookup reports whether err holds only PartialLookupErrors, possibly
+// joined, so every title still has at least its list details.
+func IsPartialLookup(err error) bool {
+	if err == nil {
+		return false
+	}
+	if _, ok := err.(*PartialLookupError); ok {
+		return true
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return false
+	}
+	for _, inner := range joined.Unwrap() {
+		if !IsPartialLookup(inner) {
+			return false
+		}
+	}
+	return len(joined.Unwrap()) > 0
+}
+
+// lookupResult turns the failures of attempted detail lookups into an error:
+// none, a PartialLookupError when some succeeded, or the joined failures when
+// all failed, which points at the key or TMDB itself rather than single titles.
+func lookupResult(ctx context.Context, failures []error, attempted int) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	joined := errors.Join(failures...)
+	if len(failures) < attempted {
+		return &PartialLookupError{Failed: len(failures), Attempted: attempted, Err: joined}
+	}
+	return joined
 }

@@ -216,11 +216,44 @@ func TestTMDBCertificationEnrichmentReportsEachFailure(t *testing.T) {
 	})
 	movies := []Movie{{IDs: IDs{TMDB: 10}}, {IDs: IDs{TMDB: 404}}, {IDs: IDs{TMDB: 11}}}
 	err := client.EnrichMovieCertifications(t.Context(), movies)
-	joined, ok := err.(interface{ Unwrap() []error })
-	if !ok || len(joined.Unwrap()) != 1 {
-		t.Fatalf("error = %v, want one joined lookup failure", err)
+	partial, ok := err.(*PartialLookupError)
+	if !ok || partial.Failed != 1 || partial.Attempted != 3 || !IsPartialLookup(err) {
+		t.Fatalf("error = %#v, want a partial failure of 1 in 3", err)
 	}
 	if len(movies[0].Certifications) != 1 || len(movies[1].Certifications) != 0 || len(movies[2].Certifications) != 1 {
 		t.Fatalf("certifications = %+v; found titles should keep theirs", movies)
+	}
+}
+
+// TestTMDBDiscoveryKeepsTitlesWhoseDetailsFail covers the trending, popular
+// and recommendation lists, which look up every title's details while
+// listing: one failed lookup must not drop the list.
+func TestTMDBDiscoveryKeepsTitlesWhoseDetailsFail(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Path {
+		case "/3/trending/movie/day":
+			return jsonResponse(http.StatusOK, `{"page":1,"total_pages":1,"results":[{"id":10,"title":"Found"},{"id":503,"title":"Unavailable"}]}`), nil
+		case "/3/movie/503":
+			return jsonResponse(http.StatusServiceUnavailable, `{"status_code":11}`), nil
+		}
+		return jsonResponse(http.StatusOK, `{"runtime":100,"imdb_id":"tt0000010"}`), nil
+	})
+	movies, err := client.GetTrendingMovies(t.Context(), 10)
+	if !IsPartialLookup(err) {
+		t.Fatalf("error = %v, want a partial lookup failure", err)
+	}
+	if len(movies) != 2 || movies[0].Runtime != 100 || movies[1].Title != "Unavailable" || movies[1].Runtime != 0 {
+		t.Fatalf("movies = %+v; both should be listed, only the found one with details", movies)
+	}
+
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		if request.URL.Path == "/3/trending/movie/day" {
+			return jsonResponse(http.StatusOK, `{"page":1,"total_pages":1,"results":[{"id":10},{"id":11}]}`), nil
+		}
+		return jsonResponse(http.StatusUnauthorized, `{"status_code":7}`), nil
+	})
+	if _, err := client.GetTrendingMovies(t.Context(), 10); err == nil || IsPartialLookup(err) {
+		t.Fatalf("every lookup failing = %v, want a full failure", err)
 	}
 }
