@@ -111,6 +111,8 @@ func previewMovies(ctx context.Context, cfg *config.Config, db *database.Databas
 		return err
 	}
 	policy := effectiveRepeatPolicy(repeatPolicy, cfg.Jobs.RepeatPolicy)
+	// Counts without reserving, in the order the run delivers.
+	budget := newDeliveryBudget(cfg, db, job.ID, 0, job.DeliveryLimit, true)
 	for index, movie := range movies {
 		item := createMoviePreviewItem(cfg, movie, len(movies)-index)
 		score := scores[integrations.MovieKey(movie.IDs)]
@@ -143,12 +145,10 @@ func previewMovies(ctx context.Context, cfg *config.Config, db *database.Databas
 				item.DecisionReason = "Skipped: Already in Jellyseerr / Seerr"
 				response.AlreadyExists++
 			} else {
-				item.DecisionReason = previewDeliveryReason(mode, result)
-				response.WillAdd++
+				previewDelivery(&item, response, budget, "movie", mode, result)
 			}
 		} else {
-			item.DecisionReason = previewDeliveryReason(mode, result)
-			response.WillAdd++
+			previewDelivery(&item, response, budget, "movie", mode, result)
 		}
 		response.Items = append(response.Items, item)
 	}
@@ -186,6 +186,8 @@ func previewShows(ctx context.Context, cfg *config.Config, db *database.Database
 		return err
 	}
 	policy := effectiveRepeatPolicy(repeatPolicy, cfg.Jobs.RepeatPolicy)
+	// Counts without reserving, in the order the run delivers.
+	budget := newDeliveryBudget(cfg, db, job.ID, 0, job.DeliveryLimit, true)
 	for index, show := range shows {
 		item := createShowPreviewItem(cfg, show, len(shows)-index)
 		score := scores[integrations.ShowKey(show.IDs)]
@@ -218,16 +220,28 @@ func previewShows(ctx context.Context, cfg *config.Config, db *database.Database
 				item.DecisionReason = "Skipped: Already in Jellyseerr / Seerr"
 				response.AlreadyExists++
 			} else {
-				item.DecisionReason = previewDeliveryReason(mode, result)
-				response.WillAdd++
+				previewDelivery(&item, response, budget, "show", mode, result)
 			}
 		} else {
-			item.DecisionReason = previewDeliveryReason(mode, result)
-			response.WillAdd++
+			previewDelivery(&item, response, budget, "show", mode, result)
 		}
 		response.Items = append(response.Items, item)
 	}
 	return nil
+}
+
+// previewDelivery records a title the run would deliver, unless the job's or
+// the global delivery limit stops it first, as it stops the run. The run logs
+// those as skipped, so the preview lists them as skipped too.
+func previewDelivery(item *PreviewItem, response *PreviewResponse, budget *deliveryBudget, mediaType, mode string, result filters.FilterResult) {
+	if _, allowed, reason := budget.reserve(mediaType); !allowed {
+		item.AlreadyExists = true
+		item.DecisionReason = "Skipped: " + reason
+		response.AlreadyExists++
+		return
+	}
+	item.DecisionReason = previewDeliveryReason(mode, result)
+	response.WillAdd++
 }
 
 func previewDeliveryReason(mode string, result filters.FilterResult) string {
