@@ -188,9 +188,11 @@ func setUpServices() error {
 		{"Jellyfin wizard", setUpJellyfin},
 		{"Seerr", setUpSeerr},
 	}
+	// Services can answer once and then report they're still starting, so each
+	// step retries. Every step can safely run again.
 	for _, step := range steps {
-		if err := step.run(); err != nil {
-			return fmt.Errorf("%s: %w", step.name, err)
+		if err := waitFor(2*time.Minute, step.name, step.run); err != nil {
+			return err
 		}
 	}
 	return nil
@@ -272,7 +274,12 @@ func seerrSession(firstRun bool) (*http.Client, error) {
 			login[key] = value
 		}
 	}
-	return client, do(client, http.MethodPost, env.seerr+"/api/v1/auth/jellyfin", nil, login, nil)
+	err = do(client, http.MethodPost, env.seerr+"/api/v1/auth/jellyfin", nil, login, nil)
+	if apiErr, ok := err.(*apiError); ok && firstRun && strings.Contains(apiErr.Body, "already configured") {
+		// An earlier attempt got as far as naming the server.
+		return seerrSession(false)
+	}
+	return client, err
 }
 
 func setUpSeerr() error {
