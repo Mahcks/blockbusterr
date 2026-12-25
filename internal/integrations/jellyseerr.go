@@ -240,6 +240,26 @@ func (j *Jellyseerr) GetStatus() (*StatusResponse, error) {
 	return &status, nil
 }
 
+// VerifyAPIKey checks that the API key is accepted. The status endpoint is
+// public, so it cannot tell a wrong key from a right one; /auth/me can.
+func (j *Jellyseerr) VerifyAPIKey() error {
+	req, err := http.NewRequest(http.MethodGet, j.config.URL+"/api/v1/auth/me", nil)
+	if err != nil {
+		return fmt.Errorf("failed to create request: %w", err)
+	}
+	req.Header.Set("X-Api-Key", j.config.APIKey)
+	req.Header.Set("Accept", "application/json")
+	resp, err := doRequest(j.client, req)
+	if err != nil {
+		return fmt.Errorf("failed to execute request: %w", err)
+	}
+	defer func() { _ = resp.Body.Close() }()
+	if resp.StatusCode != http.StatusOK {
+		return newAPIError("Jellyseerr / Seerr", resp)
+	}
+	return nil
+}
+
 // RequestMovie requests a movie by TMDB ID
 func (j *Jellyseerr) RequestMovie(tmdbID int) (*RequestResponse, error) {
 	return j.RequestMovieContext(context.Background(), tmdbID)

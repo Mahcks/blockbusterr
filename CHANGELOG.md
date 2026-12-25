@@ -11,6 +11,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ### Fixed
 
+- Testing the Jellyseerr / Seerr connection now checks the API key. It reported a successful connection with a wrong key, because the status check it used does not need one.
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
 
 ### Validation
