@@ -84,3 +84,28 @@ func TestPanickingJobRunIsMarkedFailed(t *testing.T) {
 		t.Fatalf("job run = %+v, want one failed run mentioning the panic", runs)
 	}
 }
+
+func TestPanickingSelectionCycleIsMarkedFailed(t *testing.T) {
+	db, err := database.New(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer func() { _ = db.Close() }()
+
+	_ = runRecovered(context.Background(), "panicking-cycle", func(context.Context) error {
+		cycleID, err := db.StartSelectionCycle(time.Now())
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer failCycleOnPanic(db, cycleID)
+		panic("boom")
+	})
+
+	cycles, err := db.GetRecentSelectionCycles(1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cycles) != 1 || cycles[0].Status != enums.SelectionCycleFailed || !strings.Contains(cycles[0].ErrorMessage, "boom") {
+		t.Fatalf("selection cycle = %+v, want one failed cycle mentioning the panic", cycles)
+	}
+}

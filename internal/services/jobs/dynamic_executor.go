@@ -61,6 +61,9 @@ func (e *DynamicJobExecutor) execute(ctx context.Context, job config.DynamicJob)
 	if job.Type != string(enums.JobTypeList) && !SupportsSource(job.Type, job.Source) {
 		return JobExecutionSummary{}, fmt.Errorf("job type %s does not support source %s", job.Type, job.Source)
 	}
+	if !SupportsSourceMedia(job.Type, job.Source, job.MediaType) {
+		return JobExecutionSummary{}, fmt.Errorf("%s does not list %ss", job.Source, job.MediaType)
+	}
 	discovery, err := e.discoveryForJob(job)
 	if err != nil {
 		return JobExecutionSummary{}, err
