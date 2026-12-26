@@ -56,7 +56,7 @@ func (rg *RouteGroup) GetTrendingMovies(c *fiber.Ctx) error {
 
 	movies, err := traktClient.GetTrendingMovies(c.Context(), limit)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -79,7 +79,7 @@ func (rg *RouteGroup) GetTrendingShows(c *fiber.Ctx) error {
 
 	shows, err := traktClient.GetTrendingShows(c.Context(), limit)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -102,7 +102,7 @@ func (rg *RouteGroup) GetPopularMovies(c *fiber.Ctx) error {
 
 	movies, err := traktClient.GetPopularMovies(c.Context(), limit)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -125,7 +125,7 @@ func (rg *RouteGroup) GetPopularShows(c *fiber.Ctx) error {
 
 	shows, err := traktClient.GetPopularShows(c.Context(), limit)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -156,7 +156,7 @@ func (rg *RouteGroup) SearchTrakt(c *fiber.Ctx) error {
 
 	results, err := traktClient.Search(c.Context(), query, searchType, limit)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -204,7 +204,7 @@ func (rg *RouteGroup) ValidateTrakt(c *fiber.Ctx) error {
 	})
 
 	if err := traktClient.Validate(c.Context()); err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error":     err.Error(),
 			"connected": false,
 		})
@@ -233,7 +233,7 @@ func (rg *RouteGroup) GetLanguages(c *fiber.Ctx) error {
 
 	languages, err := traktClient.GetLanguages(c.Context(), mediaType)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -261,7 +261,7 @@ func (rg *RouteGroup) GetGenres(c *fiber.Ctx) error {
 
 	genres, err := traktClient.GetGenres(c.Context(), mediaType)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -289,7 +289,7 @@ func (rg *RouteGroup) GetCountries(c *fiber.Ctx) error {
 
 	countries, err := traktClient.GetCountries(c.Context(), mediaType)
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}
@@ -310,7 +310,7 @@ func (rg *RouteGroup) GetNetworks(c *fiber.Ctx) error {
 
 	networks, err := traktClient.GetNetworks(c.Context())
 	if err != nil {
-		return c.Status(500).JSON(fiber.Map{
+		return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 			"error": err.Error(),
 		})
 	}

@@ -50,3 +50,16 @@ func failRunOnPanic(db *database.Database, runID int64) {
 	}
 	panic(r)
 }
+
+// failCycleOnPanic closes an open selection cycle as failed when it panics,
+// then lets the panic continue to the caller's recovery. Call it directly with defer.
+func failCycleOnPanic(db *database.Database, cycleID int64) {
+	r := recover()
+	if r == nil {
+		return
+	}
+	if db != nil && cycleID > 0 {
+		_ = db.AbandonSelectionCycle(cycleID, fmt.Sprintf("Stopped after an internal error: %v", r))
+	}
+	panic(r)
+}

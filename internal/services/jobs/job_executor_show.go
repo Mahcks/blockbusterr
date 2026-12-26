@@ -75,19 +75,19 @@ func (e *ShowJobExecutor) Execute(
 				JobType:   jobConfig.JobName,
 				MediaType: "show",
 				Title:     jobLabel,
-				Status:    "failed",
+				Status:    string(enums.ActivityStatusFailed),
 				Message:   fmt.Sprintf("Failed to fetch from %s: %v", discoveryClient.Source(), err),
 			})
 		}
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", 0, 0, 0, 0, 0, 0, 1, err.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), 0, 0, 0, 0, 0, 0, 1, err.Error())
 		}
 		return err
 	}
 	if err := enrichShowCertifications(ctx, e.Config, shows); err != nil {
 		err = fmt.Errorf("failed to enrich show certifications: %w", err)
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", len(shows), 0, 0, 0, 0, 0, 1, err.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), len(shows), 0, 0, 0, 0, 0, 1, err.Error())
 		}
 		return err
 	}
@@ -136,7 +136,7 @@ func (e *ShowJobExecutor) Execute(
 	}
 	if executionErr != nil {
 		if e.Database != nil && e.currentRunID > 0 {
-			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), "failed", runDecisions.TotalFound, runDecisions.PassedFilters, runDecisions.Added, runDecisions.Requested, runDecisions.Skipped, runDecisions.TotalFound-runDecisions.PassedFilters, max(1, runDecisions.Failed), executionErr.Error())
+			_ = e.Database.CompleteJobRun(e.currentRunID, time.Now(), string(enums.JobRunStatusFailed), runDecisions.TotalFound, runDecisions.PassedFilters, runDecisions.Added, runDecisions.Requested, runDecisions.Skipped, runDecisions.TotalFound-runDecisions.PassedFilters, max(1, runDecisions.Failed), executionErr.Error())
 		}
 		return executionErr
 	}
@@ -148,7 +148,7 @@ func (e *ShowJobExecutor) Execute(
 		_ = e.Database.CompleteJobRun(
 			e.currentRunID,
 			time.Now(),
-			"completed",
+			string(enums.JobRunStatusCompleted),
 			runDecisions.TotalFound,
 			runDecisions.PassedFilters,
 			runDecisions.Added,
@@ -234,7 +234,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 		// Check if lookup returned a series that's already in Sonarr (has an ID assigned)
 		if series.ID > 0 {
 			log.Debugf("Skipping '%s (%d)' - already in Sonarr (ID: %d)", show.Title, show.Year, series.ID)
-			e.updateDecisionOutcome(show.IDs, "skipped", "Already in Sonarr")
+			e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, "Already in Sonarr")
 			if e.Database != nil {
 				posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 				scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -254,7 +254,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "skipped",
+					Status:        string(enums.ActivityStatusSkipped),
 					Message:       "Already in Sonarr",
 					FilterDetails: filterDetails,
 				})
@@ -269,7 +269,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 		// Double-check against cached TVDB IDs
 		if series.TvdbID > 0 && existingTVDBIDs[series.TvdbID] {
 			log.Debugf("Skipping '%s (%d)' - already in Sonarr (TVDB: %d)", show.Title, show.Year, series.TvdbID)
-			e.updateDecisionOutcome(show.IDs, "skipped", "Already in Sonarr")
+			e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, "Already in Sonarr")
 			if e.Database != nil {
 				posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 				scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -289,7 +289,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "skipped",
+					Status:        string(enums.ActivityStatusSkipped),
 					Message:       "Already in Sonarr",
 					FilterDetails: filterDetails,
 				})
@@ -345,7 +345,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 		// Add series to Sonarr (or simulate in dry-run mode)
 		if e.DryRun {
 			log.Infof("[DRY RUN] Would add %s show '%s (%d)' to Sonarr", jobLabel, show.Title, show.Year)
-			e.updateDecisionOutcome(show.IDs, "added", "[DRY RUN] Would be added to Sonarr")
+			e.updateDecisionOutcome(show.IDs, enums.ActivityStatusAdded, "[DRY RUN] Would be added to Sonarr")
 			if e.Database != nil {
 				posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 				scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -365,7 +365,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "added",
+					Status:        string(enums.ActivityStatusAdded),
 					Message:       "[DRY RUN] Would be added to Sonarr",
 					FilterDetails: filterDetails,
 				})
@@ -381,7 +381,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 				// Check if it's a duplicate error
 				if integrations.IsDuplicateError(err) {
 					log.Debugf("Show '%s (%d)' already exists in Sonarr", show.Title, show.Year)
-					e.updateDecisionOutcome(show.IDs, "skipped", "Already in Sonarr")
+					e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, "Already in Sonarr")
 					if e.Database != nil {
 						posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 						scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -401,7 +401,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 							PosterURL:     posterURL,
 							Score:         scoreInfo.Score,
 							Rank:          scoreInfo.Rank,
-							Status:        "skipped",
+							Status:        string(enums.ActivityStatusSkipped),
 							Message:       "Already in Sonarr",
 							FilterDetails: filterDetails,
 						})
@@ -430,7 +430,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 							IMDBID:    show.IDs.IMDB,
 							Score:     scoreInfo.Score,
 							Rank:      scoreInfo.Rank,
-							Status:    "failed",
+							Status:    string(enums.ActivityStatusFailed),
 							Message:   err.Error(),
 						})
 						if err != nil {
@@ -442,7 +442,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 			}
 
 			log.Infof("Added %s show '%s (%d)' to Sonarr (ID: %d)", jobConfig.JobName, addedSeries.Title, addedSeries.Year, addedSeries.ID)
-			e.updateDecisionOutcome(show.IDs, "added", "Added to Sonarr")
+			e.updateDecisionOutcome(show.IDs, enums.ActivityStatusAdded, "Added to Sonarr")
 			added++
 
 			// Log successful activity
@@ -464,7 +464,7 @@ func (e *ShowJobExecutor) executeShowsDirect(
 					PosterURL: posterURL,
 					Score:     scoreInfo.Score,
 					Rank:      scoreInfo.Rank,
-					Status:    "added",
+					Status:    string(enums.ActivityStatusAdded),
 				})
 				if err != nil {
 					slog.Error("Failed to log activity for show", "title", addedSeries.Title, "year", addedSeries.Year, "err", err)
@@ -535,7 +535,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 			log.Debugf("Failed to check Jellyseerr status for '%s (%d)': %v", show.Title, show.Year, err)
 		} else if mediaInfo.HasMediaInfo() {
 			log.Debugf("Skipping '%s (%d)' - already requested/available in Jellyseerr", show.Title, show.Year)
-			e.updateDecisionOutcome(show.IDs, "skipped", "Already in Jellyseerr")
+			e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, "Already in Jellyseerr")
 			if e.Database != nil {
 				posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 				scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -555,7 +555,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "skipped",
+					Status:        string(enums.ActivityStatusSkipped),
 					Message:       "Already in Jellyseerr",
 					FilterDetails: filterDetails,
 				})
@@ -587,7 +587,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 		// Request show via Jellyseerr (or simulate in dry-run mode)
 		if e.DryRun {
 			log.Infof("[DRY RUN] Would request %s show '%s (%d)' via Jellyseerr", jobConfig.JobName, show.Title, show.Year)
-			e.updateDecisionOutcome(show.IDs, "requested", "[DRY RUN] Would be requested")
+			e.updateDecisionOutcome(show.IDs, enums.ActivityStatusRequested, "[DRY RUN] Would be requested")
 			if e.Database != nil {
 				posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 				scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -607,7 +607,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 					PosterURL:     posterURL,
 					Score:         scoreInfo.Score,
 					Rank:          scoreInfo.Rank,
-					Status:        "requested",
+					Status:        string(enums.ActivityStatusRequested),
 					Message:       "[DRY RUN] Would be requested via Jellyseerr",
 					FilterDetails: filterDetails,
 				})
@@ -623,7 +623,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 				// Check if it's a duplicate error
 				if integrations.IsDuplicateError(err) {
 					log.Debugf("Show '%s (%d)' already requested in Jellyseerr", show.Title, show.Year)
-					e.updateDecisionOutcome(show.IDs, "skipped", "Already requested")
+					e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, "Already requested")
 					if e.Database != nil {
 						posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 						scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -643,7 +643,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 							PosterURL:     posterURL,
 							Score:         scoreInfo.Score,
 							Rank:          scoreInfo.Rank,
-							Status:        "skipped",
+							Status:        string(enums.ActivityStatusSkipped),
 							Message:       "Already requested",
 							FilterDetails: filterDetails,
 						})
@@ -654,7 +654,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 					skipped++
 				} else {
 					log.Errorf("Failed to request show '%s (%d)' via Jellyseerr: %v", show.Title, show.Year, err)
-					e.updateDecisionOutcome(show.IDs, "failed", err.Error())
+					e.updateDecisionOutcome(show.IDs, enums.ActivityStatusFailed, err.Error())
 					failed++
 					// Log failure to database
 					if e.Database != nil {
@@ -674,7 +674,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 							IMDBID:        show.IDs.IMDB,
 							Score:         scoreInfo.Score,
 							Rank:          scoreInfo.Rank,
-							Status:        "failed",
+							Status:        string(enums.ActivityStatusFailed),
 							Message:       err.Error(),
 							FilterDetails: filterDetails,
 						})
@@ -689,7 +689,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 			if result.IsAlreadyRequested() {
 				budget.release(reservationID)
 				log.Debugf("Show '%s (%d)' already requested in Jellyseerr", show.Title, show.Year)
-				e.updateDecisionOutcome(show.IDs, "skipped", "Already requested")
+				e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, "Already requested")
 				if e.Database != nil {
 					posterURL := GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB)
 					scoreInfo := scoreMap[integrations.ShowKey(show.IDs)]
@@ -709,7 +709,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 						PosterURL:     posterURL,
 						Score:         scoreInfo.Score,
 						Rank:          scoreInfo.Rank,
-						Status:        "skipped",
+						Status:        string(enums.ActivityStatusSkipped),
 						Message:       "Already requested",
 						FilterDetails: filterDetails,
 					})
@@ -720,7 +720,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 				skipped++
 			} else {
 				log.Infof("Requested %s show '%s (%d)' via Jellyseerr (Request ID: %d)", jobConfig.JobName, show.Title, show.Year, result.ID)
-				e.updateDecisionOutcome(show.IDs, "requested", fmt.Sprintf("Jellyseerr request ID: %d", result.ID))
+				e.updateDecisionOutcome(show.IDs, enums.ActivityStatusRequested, fmt.Sprintf("Jellyseerr request ID: %d", result.ID))
 				requested++
 
 				// Log success to database
@@ -743,7 +743,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 						PosterURL:     posterURL,
 						Score:         scoreInfo.Score,
 						Rank:          scoreInfo.Rank,
-						Status:        "requested",
+						Status:        string(enums.ActivityStatusRequested),
 						Message:       fmt.Sprintf("Jellyseerr request ID: %d", result.ID),
 						FilterDetails: filterDetails,
 					})
@@ -809,7 +809,7 @@ func (e *ShowJobExecutor) evaluateShowsWithDecisions(
 
 			log.Debugf("'%s (%d)' - PASS all filters (rating: %.1f)", show.Title, show.Year, show.Rating)
 		} else {
-			decision.Action = "rejected"
+			decision.Action = string(enums.ActivityStatusRejected)
 			decision.ActionReason = filters.Explain(filterResult)
 
 			log.Debugf("'%s (%d)' - FAIL: %s", show.Title, show.Year, filterResult.Reason)
@@ -851,7 +851,7 @@ func (e *ShowJobExecutor) evaluateShowsWithDecisions(
 					PosterURL:     posterURL,
 					Score:         decision.Score,
 					Rank:          0, // Not ranked since it didn't pass filters
-					Status:        "rejected",
+					Status:        string(enums.ActivityStatusRejected),
 					Message:       decision.ActionReason,
 					FilterDetails: FilterChecksToJSON(decision.FilterChecks),
 				})
@@ -869,7 +869,7 @@ func (e *ShowJobExecutor) evaluateShowsWithDecisions(
 }
 
 // updateDecisionOutcome updates a decision with the final action taken
-func (e *ShowJobExecutor) updateDecisionOutcome(ids integrations.IDs, action, reason string) {
+func (e *ShowJobExecutor) updateDecisionOutcome(ids integrations.IDs, action enums.ActivityStatus, reason string) {
 	if e.lastDecisions == nil {
 		return
 	}
@@ -877,18 +877,18 @@ func (e *ShowJobExecutor) updateDecisionOutcome(ids integrations.IDs, action, re
 	for i := range e.lastDecisions.Decisions {
 		decision := e.lastDecisions.Decisions[i]
 		if integrations.ShowKey(integrations.IDs{TVDB: decision.TVDBID, TMDB: decision.TMDBID, IMDB: decision.IMDBID}) == integrations.ShowKey(ids) {
-			e.lastDecisions.Decisions[i].Action = action
+			e.lastDecisions.Decisions[i].Action = string(action)
 			e.lastDecisions.Decisions[i].ActionReason = reason
 
 			// Update summary stats
 			switch action {
-			case "added":
+			case enums.ActivityStatusAdded:
 				e.lastDecisions.Added++
-			case "requested":
+			case enums.ActivityStatusRequested:
 				e.lastDecisions.Requested++
-			case "skipped":
+			case enums.ActivityStatusSkipped:
 				e.lastDecisions.Skipped++
-			case "failed":
+			case enums.ActivityStatusFailed:
 				e.lastDecisions.Failed++
 			}
 			break
