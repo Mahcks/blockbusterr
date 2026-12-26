@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -60,7 +59,7 @@ func NewSonarr(config SonarrConfig) *Sonarr {
 // doRequest performs an HTTP request to the Sonarr API
 func (s *Sonarr) doRequest(ctx context.Context, method, endpoint string, body any) (*http.Response, error) {
 	if s.baseURL == "" {
-		return nil, errors.New("Sonarr base URL is not configured")
+		return nil, fmt.Errorf("Sonarr base URL is %w", ErrNotConfigured)
 	}
 
 	url := fmt.Sprintf("%s/api/v3%s", s.baseURL, endpoint)

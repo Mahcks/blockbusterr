@@ -3,7 +3,6 @@ package routes
 import (
 	"fmt"
 	"math"
-	"os"
 	"strconv"
 	"strings"
 	"time"
@@ -55,7 +54,7 @@ func assessReadiness(cfg *config.Config) systemReadiness {
 	}
 	discovery := readinessItem{State: readinessReady, Title: "Discovery ready", Message: fmt.Sprintf("%d provider%s configured", discoveryCount, plural(discoveryCount)), Href: "/config#connections"}
 	if discoveryCount == 0 {
-		discovery = readinessItem{State: readinessNotStarted, Title: "Connect discovery", Message: "Add TMDB, Simkl, Trakt, or MDBList", Href: "/config#connections"}
+		discovery = readinessItem{State: readinessNotStarted, Title: "Connect discovery", Message: "Add TMDB, Simkl, Trakt, or MDBList. The Steven Lu movie feed needs no setup", Href: "/config#connections"}
 	}
 
 	radarrReady := cfg.Radarr.URL != "" && cfg.Radarr.APIKey != ""
@@ -112,18 +111,7 @@ func assessReadiness(cfg *config.Config) systemReadiness {
 // determineConfigPath finds the best location to save config file
 // Prioritizes Docker data directory, falls back to local directory
 func determineConfigPath() string {
-	// Try /app/data first (Docker volume mount)
-	if _, err := os.Stat("/app/data"); err == nil {
-		return "/app/data/config.yaml"
-	}
-
-	// Try data directory (local)
-	if _, err := os.Stat("./data"); err == nil {
-		return "./data/config.yaml"
-	}
-
-	// Fall back to current directory
-	return "./config.yaml"
+	return config.DefaultFilePath()
 }
 
 // preserveBlankSecret keeps an existing credential unless the user supplies a replacement.
@@ -144,7 +132,7 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 			Class:   "mb-4",
 		}
 		cfg := rg.gctx.Config()
-		discoveryDisabled := cfg.Trakt.ClientID == "" && cfg.TMDB.APIKey == "" && cfg.Simkl.ClientID == ""
+		discoveryDisabled := len(jobs.ConfiguredDiscoveryProviders(cfg)) == 0
 		return c.Render("jobs", fiber.Map{
 			"Title":             "Blockbusterr - Jobs",
 			"Config":            cfg,
@@ -161,7 +149,7 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 		alert := structures.AlertInfo{
 			ID:      "welcome-info",
 			Title:   "Getting Started",
-			Content: "Choose TMDB, Simkl, or Trakt for discovery jobs, then connect Radarr, Sonarr, Jellyseerr, or Seerr for delivery.",
+			Content: "Choose TMDB, Simkl, or Trakt for discovery jobs, or use the Steven Lu movie feed, which needs no account. Then connect Radarr, Sonarr, Jellyseerr, or Seerr for delivery.",
 			Class:   "mb-4",
 		}
 		cfg := rg.gctx.Config()
@@ -188,7 +176,7 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 			Class:   "mb-4",
 		}
 		cfg := rg.gctx.Config()
-		discoveryDisabled := cfg.Trakt.ClientID == "" && cfg.TMDB.APIKey == "" && cfg.Simkl.ClientID == ""
+		discoveryDisabled := len(jobs.ConfiguredDiscoveryProviders(cfg)) == 0
 		return c.Render("jobs", fiber.Map{
 			"Title":             "Blockbusterr - Jobs",
 			"Config":            cfg,

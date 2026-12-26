@@ -109,7 +109,7 @@ func deliveryBudgetWindow(period string) time.Duration {
 }
 
 func (e *MovieJobExecutor) skipMovieDelivery(jobConfig JobConfig, movie integrations.Movie, scoreMap map[string]ScoreInfo, reason string) {
-	e.updateDecisionOutcome(movie.IDs, "skipped", reason)
+	e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusSkipped, reason)
 	if e.Database == nil {
 		return
 	}
@@ -118,7 +118,7 @@ func (e *MovieJobExecutor) skipMovieDelivery(jobConfig JobConfig, movie integrat
 		Timestamp: time.Now(), JobID: jobConfig.JobID, RunID: e.currentRunID, JobType: jobConfig.JobName,
 		MediaType: "movie", Title: movie.Title, Year: movie.Year, Language: movie.Language,
 		TMDBID: movie.IDs.TMDB, IMDBID: movie.IDs.IMDB, PosterURL: GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie"),
-		Score: scoreInfo.Score, Rank: scoreInfo.Rank, Status: "skipped", Message: reason,
+		Score: scoreInfo.Score, Rank: scoreInfo.Rank, Status: string(enums.ActivityStatusSkipped), Message: reason,
 		FilterDetails: e.getFilterDetailsForMovie(movie.IDs),
 	}); err != nil {
 		slog.Error("Failed to log delivery budget skip", "title", movie.Title, "err", err)
@@ -126,7 +126,7 @@ func (e *MovieJobExecutor) skipMovieDelivery(jobConfig JobConfig, movie integrat
 }
 
 func (e *ShowJobExecutor) skipShowDelivery(jobConfig JobConfig, show integrations.Show, scoreMap map[string]ScoreInfo, reason string) {
-	e.updateDecisionOutcome(show.IDs, "skipped", reason)
+	e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, reason)
 	if e.Database == nil {
 		return
 	}
@@ -135,7 +135,7 @@ func (e *ShowJobExecutor) skipShowDelivery(jobConfig JobConfig, show integration
 		Timestamp: time.Now(), JobID: jobConfig.JobID, RunID: e.currentRunID, JobType: jobConfig.JobName,
 		MediaType: "show", Title: show.Title, Year: show.Year, Language: show.Language,
 		TMDBID: show.IDs.TMDB, TVDBID: show.IDs.TVDB, IMDBID: show.IDs.IMDB, PosterURL: GetShowPosterURL(e.Config, show.IDs.TMDB, show.IDs.TVDB),
-		Score: scoreInfo.Score, Rank: scoreInfo.Rank, Status: "skipped", Message: reason,
+		Score: scoreInfo.Score, Rank: scoreInfo.Rank, Status: string(enums.ActivityStatusSkipped), Message: reason,
 		FilterDetails: e.getFilterDetailsForShow(show.IDs),
 	}); err != nil {
 		slog.Error("Failed to log delivery budget skip", "title", show.Title, "err", err)
@@ -143,7 +143,7 @@ func (e *ShowJobExecutor) skipShowDelivery(jobConfig JobConfig, show integration
 }
 
 func (e *ShowJobExecutor) failShowDelivery(jobConfig JobConfig, show integrations.Show, scoreMap map[string]ScoreInfo, reason string) {
-	e.updateDecisionOutcome(show.IDs, string(enums.ActivityStatusFailed), reason)
+	e.updateDecisionOutcome(show.IDs, enums.ActivityStatusFailed, reason)
 	if e.Database == nil {
 		return
 	}
