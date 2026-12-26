@@ -28,6 +28,14 @@ func (rg *RouteGroup) RegisterJellyseerrRoutes(group fiber.Router) {
 			})
 		}
 
+		// /status is public, so check the key separately.
+		if err := jellyseerrClient.VerifyAPIKey(); err != nil {
+			return c.Status(500).JSON(fiber.Map{
+				"connected": false,
+				"error":     err.Error(),
+			})
+		}
+
 		return c.JSON(fiber.Map{
 			"connected": true,
 			"message":   "Jellyseerr connection successful! Version: " + status.Version,

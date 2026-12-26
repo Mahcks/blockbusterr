@@ -116,3 +116,52 @@ func TestConnectionOptionsUseDraftAndSavedCredentials(t *testing.T) {
 		}
 	}
 }
+
+func TestJellyseerrValidationRejectsAWrongAPIKey(t *testing.T) {
+	// Like Seerr: /status answers without a key, /auth/me needs the right one.
+	upstream := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/api/v1/status":
+			_, _ = w.Write([]byte(`{"version":"2.7.3"}`))
+		case "/api/v1/auth/me":
+			if r.Header.Get("X-Api-Key") != "right-key" {
+				w.WriteHeader(http.StatusForbidden)
+				_, _ = w.Write([]byte(`{"message":"You do not have permission to access this endpoint"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"id":1}`))
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer upstream.Close()
+
+	gctx := global.New(context.Background(), &config.Config{}, nil, "test", "test", nil)
+	app := fiber.New()
+	NewRouteGroup(gctx).RegisterJellyseerrRoutes(app.Group("/v1"))
+	for key, wantConnected := range map[string]bool{"right-key": true, "wrong-key": false} {
+		t.Run(key, func(t *testing.T) {
+			body, _ := json.Marshal(map[string]string{"url": upstream.URL, "api_key": key})
+			req := httptest.NewRequest(http.MethodPost, "/v1/jellyseerr/validate", bytes.NewReader(body))
+			req.Header.Set("Content-Type", "application/json")
+			resp, err := app.Test(req, -1)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer func() { _ = resp.Body.Close() }()
+			var got struct {
+				Connected bool `json:"connected"`
+			}
+			if err := json.NewDecoder(resp.Body).Decode(&got); err != nil {
+				t.Fatal(err)
+			}
+			if got.Connected != wantConnected {
+				t.Fatalf("connected = %t, want %t (status %d)", got.Connected, wantConnected, resp.StatusCode)
+			}
+			if wantConnected != (resp.StatusCode == fiber.StatusOK) {
+				t.Fatalf("status = %d", resp.StatusCode)
+			}
+		})
+	}
+}
