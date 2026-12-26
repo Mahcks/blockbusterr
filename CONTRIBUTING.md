@@ -152,6 +152,16 @@ blockbusterr/
 - Run tests with coverage: `make test-coverage`
 - Test edge cases and error conditions
 
+### End-to-end tests
+
+`scripts/test-e2e.sh` builds the Docker image and starts it with real Radarr, Sonarr, Jellyfin and Seerr containers (see `tests/e2e/compose.yaml`) plus a small fake TMDB, so no TMDB key is needed. It sets every service up from scratch, runs the tests in `tests/e2e/`, and removes everything when it finishes. Nothing outside the containers is touched, and nothing is downloaded: there are no indexers or download clients.
+
+- Needs Docker with Compose; a full run takes about 10 minutes.
+- Run one test: `scripts/test-e2e.sh -run TestDeliveryLimit`
+- Keep the containers for a look around: `E2E_KEEP=1 scripts/test-e2e.sh`
+- On failure, service logs are saved to `test-results/e2e/`.
+- Test other versions with `E2E_RADARR_IMAGE`, `E2E_SONARR_IMAGE`, `E2E_SEERR_IMAGE` and `E2E_JELLYFIN_IMAGE`. Jellyseerr 2.7.x cannot sign in to Jellyfin 12, so pair it with Jellyfin 10.10.
+
 ## Documentation
 
 If your PR adds or changes functionality:
