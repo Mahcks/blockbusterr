@@ -110,10 +110,19 @@ type tmdbShowDetails struct {
 }
 
 type tmdbMovieCertifications struct {
-	Runtime       int      `json:"runtime"`
-	OriginCountry []string `json:"origin_country"`
-	IMDBID        string   `json:"imdb_id"`
-	ReleaseDates  struct {
+	Runtime          int      `json:"runtime"`
+	OriginCountry    []string `json:"origin_country"`
+	IMDBID           string   `json:"imdb_id"`
+	Title            string   `json:"title"`
+	ReleaseDate      string   `json:"release_date"`
+	OriginalLanguage string   `json:"original_language"`
+	Overview         string   `json:"overview"`
+	VoteAverage      float64  `json:"vote_average"`
+	VoteCount        int      `json:"vote_count"`
+	Genres           []struct {
+		ID int `json:"id"`
+	} `json:"genres"`
+	ReleaseDates struct {
 		Results []struct {
 			Country string `json:"iso_3166_1"`
 			Dates   []struct {
@@ -316,6 +325,12 @@ func (t *TMDB) EnrichMovieCertifications(ctx context.Context, movies []Movie) er
 	return t.enrichMovies(ctx, movies, false)
 }
 
+// HydrateMovies fills details a source left out, such as year, rating, votes,
+// and language, from each movie's TMDB record. Details already set are kept.
+func (t *TMDB) HydrateMovies(ctx context.Context, movies []Movie) error {
+	return t.enrichMovies(ctx, movies, true)
+}
+
 func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata bool) error {
 	var waitGroup sync.WaitGroup
 	semaphore := make(chan struct{}, 8)
@@ -339,7 +354,10 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 			if includeMetadata {
 				movies[index].Runtime = details.Runtime
 				movies[index].Country = joinCountry(details.OriginCountry)
-				movies[index].IDs.IMDB = details.IMDBID
+				if details.IMDBID != "" {
+					movies[index].IDs.IMDB = details.IMDBID
+				}
+				fillMissingMovieDetails(&movies[index], details)
 			}
 		})
 	}
@@ -500,4 +518,30 @@ func (t *TMDB) GetShowPosterURL(ctx context.Context, tmdbID int) (string, error)
 	}
 
 	return "", nil
+}
+
+// fillMissingMovieDetails copies TMDB details into fields the source left empty.
+func fillMissingMovieDetails(movie *Movie, details tmdbMovieCertifications) {
+	if movie.Title == "" {
+		movie.Title = details.Title
+	}
+	if movie.Year == 0 {
+		movie.Year = yearFromDate(details.ReleaseDate)
+	}
+	if movie.Language == "" {
+		movie.Language = details.OriginalLanguage
+	}
+	if movie.Overview == "" {
+		movie.Overview = details.Overview
+	}
+	if movie.Rating == 0 && movie.Votes == 0 {
+		movie.Rating, movie.Votes = details.VoteAverage, details.VoteCount
+	}
+	if len(movie.Genres) == 0 {
+		ids := make([]int, 0, len(details.Genres))
+		for _, genre := range details.Genres {
+			ids = append(ids, genre.ID)
+		}
+		movie.Genres = genreNames(ids, tmdbMovieGenres)
+	}
 }

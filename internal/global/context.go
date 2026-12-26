@@ -79,6 +79,10 @@ func (g *gCtx) UpdateConfig(update func(*config.Config) error) error {
 	if err := update(candidate); err != nil {
 		return err
 	}
+	// A fresh install has no file yet; the first saved change creates it.
+	if candidate.ConfigFilePath == "" {
+		candidate.ConfigFilePath = config.DefaultFilePath()
+	}
 	if err := candidate.Save(); err != nil {
 		return err
 	}

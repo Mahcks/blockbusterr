@@ -208,17 +208,7 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 	// Get all available job type definitions (for UI dropdowns)
 	router.Get("/jobs/types", func(c *fiber.Ctx) error {
 		cfg := gctx.Config()
-		providers := make([]string, 0, 3)
-		if cfg.Trakt.ClientID != "" {
-			providers = append(providers, "trakt")
-		}
-		if cfg.TMDB.APIKey != "" {
-			providers = append(providers, "tmdb")
-		}
-		if cfg.Simkl.ClientID != "" {
-			providers = append(providers, "simkl")
-		}
-		return c.JSON(jobs.GetAvailableJobTypes(providers, jobs.AvailableListSources(cfg)))
+		return c.JSON(jobs.GetAvailableJobTypes(jobs.ConfiguredDiscoveryProviders(cfg), jobs.AvailableListSources(cfg)))
 	})
 
 	// Get all pre-configured job templates
@@ -773,6 +763,9 @@ func validateDynamicJob(cfg *config.Config, job config.DynamicJob) error {
 		}
 		if !jobs.SupportsSource(job.Type, job.Source) {
 			return fmt.Errorf("%s jobs do not support the %s source", job.Type, job.Source)
+		}
+		if !jobs.SupportsSourceMedia(job.Type, job.Source, job.MediaType) {
+			return fmt.Errorf("the %s source only supports movie jobs", job.Source)
 		}
 		if !jobs.IsProviderConfigured(cfg, job.Source) {
 			return fmt.Errorf("%s is not configured", job.Source)
