@@ -123,7 +123,7 @@ Returns `204 No Content` on success.
 
 - A default rule set (`default-movies` or `default-shows`) returns `409 Conflict`: `{"error": "Default rule sets cannot be deleted"}`.
 - A rule set still assigned to one or more jobs returns `409 Conflict`: `{"error": "Rule set is used by N job(s)"}` — reassign those jobs first.
-- An `:id` that doesn't exist at all currently returns `500 Internal Server Error` with `{"error": "rule set not found"}`, not `404` — check for this string rather than relying on the status code if you need to distinguish "already gone" from a real server error.
+- An `:id` that doesn't exist returns `404 Not Found`: `{"error": "rule set not found"}`.
 
 ## Title exceptions
 
@@ -162,6 +162,6 @@ Returns `201 Created`. This endpoint is for dynamic jobs; it returns `404` if th
 | Status | Meaning |
 |---|---|
 | `400` | Invalid JSON body, or a rule set failed validation (see the list under Create) |
-| `404` | Job not found (`customize-rules`), or rule set not found on `PUT` |
+| `404` | Job not found (`customize-rules`), or rule set not found on `PUT` or `DELETE` |
 | `409` | Duplicate rule set ID, stale `revision` on `PUT`, a protected default or in-use rule set on `DELETE`, or an unresolvable rule set on `customize-rules` |
-| `500` | The configuration failed to save or reload, or — on `DELETE` only — the `:id` did not exist |
+| `500` | The configuration failed to save or reload |

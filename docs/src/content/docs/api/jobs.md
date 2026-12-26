@@ -80,11 +80,11 @@ Creates and assigns an independent copy of the job's effective rule set. See the
 
 ## Legacy compatibility endpoints
 
-The following v1 endpoints remain available for existing integrations:
+The following v1 endpoints remain available for existing integrations. They are deprecated, respond with a `Deprecation: true` header, and will be removed in a future major version:
 
 - `GET /v1/jobs/status`
 - `POST /v1/jobs/trigger/:job`
 - `POST /v1/jobs/preview/:job`
-- `GET /v1/jobs/:job/decisions`
+- `GET /v1/jobs/:job/decisions` (returns the activity entries of the job's most recent Job Run)
 
 New clients should use stable dynamic job IDs and the `/jobs/:id/...` forms.

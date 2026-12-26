@@ -61,6 +61,7 @@ func runSelectionCycle(ctx context.Context, cfg *config.Config, db *database.Dat
 		if err != nil {
 			return SelectionCyclePlan{}, err
 		}
+		defer failCycleOnPanic(db, cycleID)
 	}
 
 	plan, err := planSelectionCycle(cfg, db)
