@@ -124,10 +124,19 @@ type tmdbShowDetails struct {
 }
 
 type tmdbMovieCertifications struct {
-	Runtime       int      `json:"runtime"`
-	OriginCountry []string `json:"origin_country"`
-	IMDBID        string   `json:"imdb_id"`
-	ReleaseDates  struct {
+	Runtime          int      `json:"runtime"`
+	OriginCountry    []string `json:"origin_country"`
+	IMDBID           string   `json:"imdb_id"`
+	Title            string   `json:"title"`
+	ReleaseDate      string   `json:"release_date"`
+	OriginalLanguage string   `json:"original_language"`
+	Overview         string   `json:"overview"`
+	VoteAverage      float64  `json:"vote_average"`
+	VoteCount        int      `json:"vote_count"`
+	Genres           []struct {
+		ID int `json:"id"`
+	} `json:"genres"`
+	ReleaseDates struct {
 		Results []struct {
 			Country string `json:"iso_3166_1"`
 			Dates   []struct {
@@ -297,10 +306,12 @@ func (t *TMDB) enrichShows(ctx context.Context, shows []Show) error {
 	var waitGroup sync.WaitGroup
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
+	attempted := 0
 	for index := range shows {
 		if shows[index].IDs.TMDB <= 0 {
 			continue
 		}
+		attempted++
 		waitGroup.Go(func() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
@@ -323,11 +334,17 @@ func (t *TMDB) enrichShows(ctx context.Context, shows []Show) error {
 		})
 	}
 	waitGroup.Wait()
-	return errors.Join(enrichmentErrors...)
+	return lookupResult(ctx, enrichmentErrors, attempted, 0)
 }
 
 func (t *TMDB) EnrichMovieCertifications(ctx context.Context, movies []Movie) error {
 	return t.enrichMovies(ctx, movies, false)
+}
+
+// HydrateMovies fills details a source left out, such as year, rating, votes,
+// and language, from each movie's TMDB record. Details already set are kept.
+func (t *TMDB) HydrateMovies(ctx context.Context, movies []Movie) error {
+	return t.enrichMovies(ctx, movies, true)
 }
 
 func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata bool) error {
@@ -335,10 +352,16 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 	semaphore := make(chan struct{}, 8)
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
+	attempted, known := 0, 0
 	for index := range movies {
-		if movies[index].IDs.TMDB <= 0 || (!includeMetadata && len(movies[index].Certifications) > 0) {
+		if movies[index].IDs.TMDB <= 0 {
 			continue
 		}
+		if !includeMetadata && len(movies[index].Certifications) > 0 {
+			known++
+			continue
+		}
+		attempted++
 		waitGroup.Go(func() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
@@ -353,12 +376,15 @@ func (t *TMDB) enrichMovies(ctx context.Context, movies []Movie, includeMetadata
 			if includeMetadata {
 				movies[index].Runtime = details.Runtime
 				movies[index].Country = joinCountry(details.OriginCountry)
-				movies[index].IDs.IMDB = details.IMDBID
+				if details.IMDBID != "" {
+					movies[index].IDs.IMDB = details.IMDBID
+				}
+				fillMissingMovieDetails(&movies[index], details)
 			}
 		})
 	}
 	waitGroup.Wait()
-	return errors.Join(enrichmentErrors...)
+	return lookupResult(ctx, enrichmentErrors, attempted, known)
 }
 
 func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error {
@@ -366,10 +392,16 @@ func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error
 	semaphore := make(chan struct{}, 8)
 	var errorMu sync.Mutex
 	var enrichmentErrors []error
+	attempted, known := 0, 0
 	for index := range shows {
-		if shows[index].IDs.TMDB <= 0 || len(shows[index].Certifications) > 0 {
+		if shows[index].IDs.TMDB <= 0 {
 			continue
 		}
+		if len(shows[index].Certifications) > 0 {
+			known++
+			continue
+		}
+		attempted++
 		waitGroup.Go(func() {
 			semaphore <- struct{}{}
 			defer func() { <-semaphore }()
@@ -384,7 +416,7 @@ func (t *TMDB) EnrichShowCertifications(ctx context.Context, shows []Show) error
 		})
 	}
 	waitGroup.Wait()
-	return errors.Join(enrichmentErrors...)
+	return lookupResult(ctx, enrichmentErrors, attempted, known)
 }
 
 func movieCertifications(details tmdbMovieCertifications) []Certification {
@@ -514,4 +546,85 @@ func (t *TMDB) GetShowPosterURL(ctx context.Context, tmdbID int) (string, error)
 	}
 
 	return "", nil
+}
+
+// PartialLookupError reports TMDB detail lookups that failed for some titles
+// but not all, such as a title TMDB has since removed. Those titles keep only
+// what their list provided: no runtime, IMDb ID or certifications. Callers
+// treat it as a warning; any other error means the lookups as a whole failed.
+type PartialLookupError struct {
+	Failed, Titles int
+	Err            error // The failed lookups, joined.
+}
+
+func (e *PartialLookupError) Error() string {
+	return fmt.Sprintf("TMDB details could not be looked up for %d of %d titles: %v", e.Failed, e.Titles, e.Err)
+}
+
+func (e *PartialLookupError) Unwrap() error { return e.Err }
+
+// IsPartialLookup reports whether err holds only PartialLookupErrors, possibly
+// joined, so every title still has at least its list details.
+func IsPartialLookup(err error) bool {
+	if err == nil {
+		return false
+	}
+	if _, ok := err.(*PartialLookupError); ok {
+		return true
+	}
+	joined, ok := err.(interface{ Unwrap() []error })
+	if !ok {
+		return false
+	}
+	for _, inner := range joined.Unwrap() {
+		if !IsPartialLookup(inner) {
+			return false
+		}
+	}
+	return len(joined.Unwrap()) > 0
+}
+
+// lookupResult turns failed detail lookups into an error: none, a
+// PartialLookupError when other titles have their details, or the joined
+// failures when no title does, which points at the key or TMDB itself rather
+// than single titles. known counts titles that needed no lookup because they
+// already had the details, such as certifications found while listing.
+func lookupResult(ctx context.Context, failures []error, attempted, known int) error {
+	if len(failures) == 0 {
+		return nil
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	joined := errors.Join(failures...)
+	if titles := attempted + known; len(failures) < titles {
+		return &PartialLookupError{Failed: len(failures), Titles: titles, Err: joined}
+	}
+	return joined
+}
+
+// fillMissingMovieDetails copies TMDB details into fields the source left empty.
+func fillMissingMovieDetails(movie *Movie, details tmdbMovieCertifications) {
+	if movie.Title == "" {
+		movie.Title = details.Title
+	}
+	if movie.Year == 0 {
+		movie.Year = yearFromDate(details.ReleaseDate)
+	}
+	if movie.Language == "" {
+		movie.Language = details.OriginalLanguage
+	}
+	if movie.Overview == "" {
+		movie.Overview = details.Overview
+	}
+	if movie.Rating == 0 && movie.Votes == 0 {
+		movie.Rating, movie.Votes = details.VoteAverage, details.VoteCount
+	}
+	if len(movie.Genres) == 0 {
+		ids := make([]int, 0, len(details.Genres))
+		for _, genre := range details.Genres {
+			ids = append(ids, genre.ID)
+		}
+		movie.Genres = genreNames(ids, tmdbMovieGenres)
+	}
 }

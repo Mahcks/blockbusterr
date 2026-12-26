@@ -81,3 +81,11 @@ func (d *Database) GetRecentSelectionCycles(limit int) ([]SelectionCycle, error)
 	}
 	return cycles, rows.Err()
 }
+
+// AbandonSelectionCycle closes a cycle that stopped unexpectedly. Like a
+// restart, it keeps delivery accounting marked incomplete because the outcome
+// of in-flight deliveries is unknown.
+func (d *Database) AbandonSelectionCycle(cycleID int64, message string) error {
+	_, err := d.db.Exec(`UPDATE selection_cycles SET status = ?, finished_at = ?, error_message = ?, accounting_complete = 0 WHERE id = ? AND status = ?`, enums.SelectionCycleFailed, time.Now(), message, cycleID, enums.SelectionCycleRunning)
+	return err
+}
