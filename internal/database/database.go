@@ -205,7 +205,6 @@ func (d *Database) initSchema() error {
 
 		CREATE INDEX IF NOT EXISTS idx_activity_timestamp ON activity_logs(timestamp DESC);
 		CREATE INDEX IF NOT EXISTS idx_activity_job_type ON activity_logs(job_type);
-		CREATE INDEX IF NOT EXISTS idx_activity_status ON activity_logs(status);
 
 	CREATE TABLE IF NOT EXISTS delivery_memory (
 		media_key TEXT PRIMARY KEY,
@@ -317,6 +316,9 @@ func (d *Database) initSchema() error {
 	if err != nil {
 		return err
 	}
+	if err := d.ensureActivityQueryColumns(); err != nil {
+		return err
+	}
 
 	for _, definition := range []string{"movie_delivered INTEGER NOT NULL DEFAULT 0", "show_delivered INTEGER NOT NULL DEFAULT 0", "failed_items INTEGER NOT NULL DEFAULT 0", "accounting_complete INTEGER NOT NULL DEFAULT 0"} {
 		if err := d.ensureTableColumn("selection_cycles", definition); err != nil {
@@ -330,6 +332,121 @@ func (d *Database) initSchema() error {
 	return d.backfillDeliveryMemory()
 }
 
+// ensureActivityQueryColumns adds the indexed columns the Activity page groups
+// and filters on, so it doesn't recompute them for every entry on each load.
+func (d *Database) ensureActivityQueryColumns() error {
+	// VIRTUAL generated columns can be added to an existing table and always
+	// track the row, including later status changes. Older releases ignore it.
+	if err := d.ensureActivityLogsColumn("group_key TEXT GENERATED ALWAYS AS (" + activityGroupKey + ") VIRTUAL"); err != nil {
+		return err
+	}
+	if err := d.ensureActivityLogsColumn("rejection_reason TEXT"); err != nil {
+		return err
+	}
+	if _, err := d.db.Exec("CREATE INDEX IF NOT EXISTS idx_activity_group_key ON activity_logs(group_key, timestamp DESC, id DESC)"); err != nil {
+		return err
+	}
+	// Backfill before indexing rejection_reason, so the first upgrade doesn't
+	// update that index once per entry.
+	if err := d.backfillRejectionReasons(); err != nil {
+		return err
+	}
+	// Also covers counting distinct groups for status and reason filters.
+	if _, err := d.db.Exec("CREATE INDEX IF NOT EXISTS idx_activity_status_reason_group ON activity_logs(status, rejection_reason, group_key)"); err != nil {
+		return err
+	}
+	// Superseded by idx_activity_status_reason_group, which starts with status.
+	// Left in place, the planner prefers it and then reads every matching row
+	// to compute group_key. An older release recreates it on downgrade.
+	_, err := d.db.Exec("DROP INDEX IF EXISTS idx_activity_status")
+	return err
+}
+
+// rejectionReasonVersion identifies the rejectionReason classification stored
+// in rejection_reason. Bump it when that classification changes.
+const rejectionReasonVersion = "1"
+
+const rejectionReasonBackfillBatch = 5000
+
+// backfillRejectionReasons classifies rejected entries that have no stored
+// reason: entries from before the column existed, or written by an older
+// release after a downgrade. When the classification changed, it reclassifies
+// all of them.
+func (d *Database) backfillRejectionReasons() error {
+	var stored string
+	err := d.db.QueryRow("SELECT value FROM schema_metadata WHERE key = 'rejection_reason_version'").Scan(&stored)
+	if err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if stored != rejectionReasonVersion {
+		if _, err := d.db.Exec("UPDATE activity_logs SET rejection_reason = NULL WHERE rejection_reason IS NOT NULL"); err != nil {
+			return err
+		}
+	}
+
+	type pending struct {
+		id                     int64
+		filterDetails, message string
+	}
+	// Walk by id so each batch resumes where the last ended, whichever index
+	// exists yet.
+	var afterID int64
+	for {
+		rows, err := d.db.Query(`SELECT id, COALESCE(filter_details, ''), COALESCE(message, '') FROM activity_logs
+			WHERE id > ? AND status = ? AND rejection_reason IS NULL ORDER BY id LIMIT ?`, afterID, enums.ActivityStatusRejected, rejectionReasonBackfillBatch)
+		if err != nil {
+			return err
+		}
+		batch := []pending{}
+		for rows.Next() {
+			var entry pending
+			if err := rows.Scan(&entry.id, &entry.filterDetails, &entry.message); err != nil {
+				_ = rows.Close()
+				return err
+			}
+			batch = append(batch, entry)
+		}
+		if err := rows.Close(); err != nil {
+			return err
+		}
+		if err := rows.Err(); err != nil {
+			return err
+		}
+		if len(batch) == 0 {
+			break
+		}
+		afterID = batch[len(batch)-1].id
+
+		tx, err := d.db.Begin()
+		if err != nil {
+			return err
+		}
+		update, err := tx.Prepare("UPDATE activity_logs SET rejection_reason = ? WHERE id = ?")
+		if err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		for _, entry := range batch {
+			if _, err := update.Exec(rejectionReason(entry.filterDetails, entry.message), entry.id); err != nil {
+				_ = update.Close()
+				_ = tx.Rollback()
+				return err
+			}
+		}
+		if err := update.Close(); err != nil {
+			_ = tx.Rollback()
+			return err
+		}
+		if err := tx.Commit(); err != nil {
+			return err
+		}
+	}
+
+	_, err = d.db.Exec(`INSERT INTO schema_metadata (key, value) VALUES ('rejection_reason_version', ?)
+		ON CONFLICT(key) DO UPDATE SET value = excluded.value`, rejectionReasonVersion)
+	return err
+}
+
 func (d *Database) ensureActivityLogsColumn(definition string) error {
 	return d.ensureTableColumn("activity_logs", definition)
 }
@@ -337,7 +454,8 @@ func (d *Database) ensureActivityLogsColumn(definition string) error {
 func (d *Database) ensureTableColumn(table, definition string) error {
 	column := strings.Fields(definition)[0]
 	var exists int
-	if err := d.db.QueryRow("SELECT COUNT(*) FROM pragma_table_info(?) WHERE name = ?", table, column).Scan(&exists); err != nil {
+	// table_xinfo, unlike table_info, also lists generated columns.
+	if err := d.db.QueryRow("SELECT COUNT(*) FROM pragma_table_xinfo(?) WHERE name = ?", table, column).Scan(&exists); err != nil {
 		return err
 	}
 	if exists > 0 {
@@ -474,8 +592,8 @@ func (d *Database) GetActivityDebug() (map[string]any, error) {
 // LogActivity adds a new activity log entry
 func (d *Database) LogActivity(log ActivityLog) error {
 	query := `
-		INSERT INTO activity_logs (timestamp, run_id, job_id, job_type, media_type, title, language, year, tmdb_id, tvdb_id, imdb_id, poster_url, score, rank, status, message, filter_details)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+		INSERT INTO activity_logs (timestamp, run_id, job_id, job_type, media_type, title, language, year, tmdb_id, tvdb_id, imdb_id, poster_url, score, rank, status, message, filter_details, rejection_reason)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 	`
 
 	tx, err := d.db.Begin()
@@ -484,7 +602,8 @@ func (d *Database) LogActivity(log ActivityLog) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	if _, err = tx.Exec(query, log.Timestamp, log.RunID, log.JobID, log.JobType, log.MediaType, log.Title, log.Language, log.Year,
-		log.TMDBID, log.TVDBID, log.IMDBID, log.PosterURL, log.Score, log.Rank, log.Status, log.Message, log.FilterDetails); err != nil {
+		log.TMDBID, log.TVDBID, log.IMDBID, log.PosterURL, log.Score, log.Rank, log.Status, log.Message, log.FilterDetails,
+		storedRejectionReason(log.Status, log.FilterDetails, log.Message)); err != nil {
 		return err
 	}
 	if isSuccessfulDelivery(log.Status, log.Message) {
@@ -1153,7 +1272,12 @@ func (d *Database) UpdateActivityLogStatus(id int64, status, message string) err
 		return err
 	}
 	defer func() { _ = tx.Rollback() }()
-	if _, err := tx.Exec("UPDATE activity_logs SET status = ?, message = ? WHERE id = ?", status, message, id); err != nil {
+	var filterDetails sql.NullString
+	if err := tx.QueryRow("SELECT filter_details FROM activity_logs WHERE id = ?", id).Scan(&filterDetails); err != nil && !errors.Is(err, sql.ErrNoRows) {
+		return err
+	}
+	if _, err := tx.Exec("UPDATE activity_logs SET status = ?, message = ?, rejection_reason = ? WHERE id = ?",
+		status, message, storedRejectionReason(status, filterDetails.String, message), id); err != nil {
 		return err
 	}
 	if isSuccessfulDelivery(status, message) {

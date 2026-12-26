@@ -198,19 +198,38 @@ async function loadActivityJobs() {
   }
 }
 
+function refreshActivity() {
+  applyFilters({ preserveSelection: true });
+  htmx.trigger('#stats', 'statsUpdate');
+  loadJobRuns();
+}
+
 function setupAutoRefresh() {
   const enabled = document.getElementById('autoRefresh').checked;
   if (enabled && !autoRefreshInterval) {
     autoRefreshInterval = setInterval(() => {
-      applyFilters({ preserveSelection: true });
-      htmx.trigger('#stats', 'statsUpdate');
-      loadJobRuns();
+      // A background tab doesn't need fresh data every 30 seconds; it catches
+      // up when shown again (see the visibilitychange listener).
+      if (!document.hidden) refreshActivity();
     }, 30000); // 30 seconds
   } else if (!enabled && autoRefreshInterval) {
     clearInterval(autoRefreshInterval);
     autoRefreshInterval = null;
   }
 }
+
+let autoRefreshMissedAt = null;
+document.addEventListener('visibilitychange', () => {
+  if (!autoRefreshInterval) return;
+  if (document.hidden) {
+    autoRefreshMissedAt = Date.now();
+  } else if (autoRefreshMissedAt && Date.now() - autoRefreshMissedAt >= 30000) {
+    autoRefreshMissedAt = null;
+    refreshActivity();
+  } else {
+    autoRefreshMissedAt = null;
+  }
+});
 
 function toggleAutoRefresh() {
   setupAutoRefresh();

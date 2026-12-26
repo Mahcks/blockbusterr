@@ -178,3 +178,29 @@ test('CSV cells neutralize spreadsheet formulas and follow RFC 4180 quoting', as
   ]);
   expect(values).toEqual(["'=1+1", 'plain', '"a,b"', '"say ""hi"""', '"line\nbreak"']);
 });
+
+test('Steven Lu is offered for popular movie jobs only', async ({ page }) => {
+  const errors = [];
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  page.on('pageerror', (error) => errors.push(error.message));
+  await page.goto('/jobs');
+
+  await page.getByRole('button', { name: 'New job' }).click();
+  await page.locator('#tab-custom').click();
+  await page.locator('#custom-type').selectOption('popular');
+  const source = page.locator('#custom-source');
+  await expect(source.locator('option[value="stevenlu"]')).toHaveText('Steven Lu');
+
+  await source.selectOption('stevenlu');
+  const media = page.locator('#custom-media');
+  await expect(media.locator('option')).toHaveCount(1);
+  await expect(media).toHaveValue('movie');
+  await expect(page.locator('#custom-source-help')).toContainText('no account needed');
+
+  await source.selectOption('tmdb');
+  await expect(media.locator('option')).toHaveCount(2);
+
+  await page.locator('#custom-type').selectOption('trending');
+  await expect(source.locator('option[value="stevenlu"]')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});

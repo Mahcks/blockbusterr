@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Added
+
+- Steven Lu popular movies as a discovery source for Popular movie jobs ([#78](https://github.com/Mahcks/blockbusterr/issues/78)). It reads the same public feed as Radarr's StevenLu import list and needs no account or API key. With a TMDB API key, the year, rating, and votes the feed omits are filled in from TMDB.
+
 ### Security
 
 - Installations without `BLOCKBUSTERR_AUTH_TOKEN` now only answer requests addressed to an IP address, `localhost`, or a local network name. This blocks DNS-rebinding attacks, where a website pointed its own domain at the server to read or change settings. Reverse-proxy and other domains can be allowed with `BLOCKBUSTERR_ALLOWED_HOSTS`.
@@ -11,8 +15,21 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ### Fixed
 
+- One title that TMDB cannot look up (for example a movie TMDB has removed) no longer fails a whole Job Run or preview. This affected every TMDB trending, popular, recommendation and list job, and any job whose rules check age certifications. The title keeps the details its list provided, and with no certification the rule's unknown-certification setting decides it. A job still fails when every lookup fails, which points at the TMDB key or TMDB itself.
+- On a new installation, creating a job before saving Settings now creates the configuration file instead of failing with "no config file path set".
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
 - Shows added to Sonarr by a job now use season folders, as Sonarr does by default and as adding from Activity already did. Shows added by earlier versions keep their setting; change it in Sonarr's series editor if needed.
+- The Activity page stays fast with a long history. With about a year of Activity Entries (600,000), the default view loads in 0.05s instead of 3s, the rejection breakdown in 0.05s instead of 0.4s without reading every entry into memory, and status, reason and search filters in 0.15s or less. The first start after upgrading builds the new indexes, which takes a few seconds on large histories.
+- Auto-refresh on the Activity page pauses while the browser tab is hidden and catches up when it is shown again.
+- A crash during the ranked selection cycle marks the cycle failed instead of leaving it running until restart.
+- API errors use accurate status codes: a missing rule set or job returns 404, missing Radarr or Sonarr settings return 400, an item that already exists returns 409, and failures reported by Radarr, Sonarr, or Trakt return 502 instead of 500.
+- `GET /v1/jobs/:job/decisions` returns the entries of the job's most recent Job Run instead of its 20 newest entries, which could span several runs.
+- Page templates are no longer re-read from disk on every request outside development builds.
+
+### Changed
+
+- The legacy `/v1/jobs/status`, `/v1/jobs/trigger/:job`, `/v1/jobs/preview/:job`, and `/v1/jobs/:job/decisions` endpoints are deprecated and send a `Deprecation: true` header.
+- Job and activity statuses are written from the shared enum constants instead of free-form strings.
 
 ### Validation
 
