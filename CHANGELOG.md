@@ -4,6 +4,8 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+## [2.1.0-rc.1] - 2026-12-26
+
 ### Added
 
 - Steven Lu popular movies as a discovery source for Popular movie jobs ([#78](https://github.com/Mahcks/blockbusterr/issues/78)). It reads the same public feed as Radarr's StevenLu import list and needs no account or API key. With a TMDB API key, the year, rating, and votes the feed omits are filled in from TMDB.
