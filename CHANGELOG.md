@@ -15,6 +15,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ### Fixed
 
+- One title that TMDB cannot look up (for example a movie TMDB has removed) no longer fails a whole Job Run or preview. This affected every TMDB trending, popular, recommendation and list job, and any job whose rules check age certifications. The title keeps the details its list provided, and with no certification the rule's unknown-certification setting decides it. A job still fails when every lookup fails, which points at the TMDB key or TMDB itself.
 - On a new installation, creating a job before saving Settings now creates the configuration file instead of failing with "no config file path set".
 - An unexpected error inside a request or a job no longer stops the application. The request returns an error, the Job Run is marked failed, and scheduled jobs keep running.
 - A crash during the ranked selection cycle marks the cycle failed instead of leaving it running until restart.

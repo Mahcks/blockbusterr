@@ -90,7 +90,7 @@ func (d *DiscoveryClient) getList(ctx context.Context, locator config.ListLocato
 		return ListResult{}, fmt.Errorf("%s list adapter is unavailable", d.provider)
 	}
 	result, err := d.list.FetchList(ctx, locator, mediaType, limit)
-	if err != nil {
+	if err = tolerateLookups(err, mediaType); err != nil {
 		return ListResult{}, err
 	}
 	if result.Source == "" {
@@ -136,7 +136,7 @@ func (d *DiscoveryClient) GetTrendingMovies(ctx context.Context, limit int) ([]i
 		return d.trakt.GetTrendingMovies(ctx, limit)
 	case enums.DiscoveryProviderTMDB:
 		movies, err := d.tmdb.GetTrendingMovies(ctx, limit)
-		return wrapTrendingMovies(movies), err
+		return wrapTrendingMovies(movies), tolerateLookups(err, "movie")
 	case enums.DiscoveryProviderSimkl:
 		movies, err := d.simkl.GetMovies(ctx, "today", limit)
 		return wrapTrendingMovies(movies), err
@@ -150,7 +150,8 @@ func (d *DiscoveryClient) GetPopularMovies(ctx context.Context, limit int) ([]in
 	case enums.DiscoveryProviderTrakt:
 		return d.trakt.GetPopularMovies(ctx, limit)
 	case enums.DiscoveryProviderTMDB:
-		return d.tmdb.GetPopularMovies(ctx, limit)
+		movies, err := d.tmdb.GetPopularMovies(ctx, limit)
+		return movies, tolerateLookups(err, "movie")
 	case enums.DiscoveryProviderSimkl:
 		return d.simkl.GetMovies(ctx, "month", limit)
 	case enums.DiscoveryProviderStevenLu:
@@ -164,7 +165,8 @@ func (d *DiscoveryClient) GetMovieRecommendations(ctx context.Context, seeds []i
 	if d.provider != enums.DiscoveryProviderTMDB {
 		return nil, unsupported(d.provider, "movie recommendations")
 	}
-	return d.tmdb.GetMovieRecommendations(ctx, seeds, limit)
+	movies, err := d.tmdb.GetMovieRecommendations(ctx, seeds, limit)
+	return movies, tolerateLookups(err, "movie")
 }
 
 func (d *DiscoveryClient) GetTrendingShows(ctx context.Context, limit int) ([]integrations.TrendingShow, error) {
@@ -173,7 +175,7 @@ func (d *DiscoveryClient) GetTrendingShows(ctx context.Context, limit int) ([]in
 		return d.trakt.GetTrendingShows(ctx, limit)
 	case enums.DiscoveryProviderTMDB:
 		shows, err := d.tmdb.GetTrendingShows(ctx, limit)
-		return wrapTrendingShows(shows), err
+		return wrapTrendingShows(shows), tolerateLookups(err, "show")
 	case enums.DiscoveryProviderSimkl:
 		shows, err := d.simkl.GetShows(ctx, "today", limit)
 		return wrapTrendingShows(shows), err
@@ -187,7 +189,8 @@ func (d *DiscoveryClient) GetPopularShows(ctx context.Context, limit int) ([]int
 	case enums.DiscoveryProviderTrakt:
 		return d.trakt.GetPopularShows(ctx, limit)
 	case enums.DiscoveryProviderTMDB:
-		return d.tmdb.GetPopularShows(ctx, limit)
+		shows, err := d.tmdb.GetPopularShows(ctx, limit)
+		return shows, tolerateLookups(err, "show")
 	case enums.DiscoveryProviderSimkl:
 		return d.simkl.GetShows(ctx, "month", limit)
 	default:
@@ -199,7 +202,8 @@ func (d *DiscoveryClient) GetShowRecommendations(ctx context.Context, seeds []in
 	if d.provider != enums.DiscoveryProviderTMDB {
 		return nil, unsupported(d.provider, "show recommendations")
 	}
-	return d.tmdb.GetShowRecommendations(ctx, seeds, limit)
+	shows, err := d.tmdb.GetShowRecommendations(ctx, seeds, limit)
+	return shows, tolerateLookups(err, "show")
 }
 
 func (d *DiscoveryClient) GetWatchedMovies(ctx context.Context, period string, limit int) ([]integrations.WatchedMovie, error) {
