@@ -14,7 +14,7 @@ func TestOwnerAccessAndSameOriginMutations(t *testing.T) {
 	app.Post("/change", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusNoContent) })
 
 	request := func(origin, token string) int {
-		req := httptest.NewRequest(fiber.MethodPost, "http://blockbusterr.local/change", nil)
+		req := httptest.NewRequest(fiber.MethodPost, "/change", nil)
 		req.Host = "blockbusterr.local"
 		if origin != "" {
 			req.Header.Set(fiber.HeaderOrigin, origin)
@@ -47,7 +47,7 @@ func TestSameOriginMutationsWithoutAuthentication(t *testing.T) {
 	app.Post("/change", func(c *fiber.Ctx) error { return c.SendStatus(fiber.StatusNoContent) })
 
 	request := func(origin string) int {
-		req := httptest.NewRequest(fiber.MethodPost, "http://blockbusterr.local/change", nil)
+		req := httptest.NewRequest(fiber.MethodPost, "/change", nil)
 		req.Host = "blockbusterr.local"
 		if origin != "" {
 			req.Header.Set(fiber.HeaderOrigin, origin)

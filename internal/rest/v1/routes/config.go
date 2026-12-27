@@ -445,7 +445,22 @@ func validatePortableAutomation(candidate *config.Config) error {
 	return nil
 }
 
+// validateAutomationInterval checks a schedule that may have been saved by an
+// earlier version, as in a restore or import. Durations under
+// config.MinSyncInterval pass; the scheduler raises them to the minimum.
 func validateAutomationInterval(label, interval string) error {
+	if interval == "" {
+		return nil
+	}
+	if _, _, _, err := config.ParseSavedSyncInterval(interval); err != nil {
+		return fmt.Errorf("%s: %w", label, err)
+	}
+	return nil
+}
+
+// validateNewAutomationInterval checks a schedule being entered now, which
+// must also meet config.MinSyncInterval.
+func validateNewAutomationInterval(label, interval string) error {
 	if interval == "" {
 		return nil
 	}

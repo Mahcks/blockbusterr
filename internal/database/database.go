@@ -149,6 +149,19 @@ func New(dataDir string) (*Database, error) {
 	return database, nil
 }
 
+// QuickCheck runs SQLite's quick_check and returns an error describing the
+// first problem it finds, or nil when the file is intact.
+func (d *Database) QuickCheck() error {
+	var result string
+	if err := d.db.QueryRow(`PRAGMA quick_check(1)`).Scan(&result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return errors.New(result)
+	}
+	return nil
+}
+
 // No execution survives reopening this single-process database. Preserve
 // delivery history and uncertain cycle accounting; never retry automatically.
 func (d *Database) recoverInterruptedRuns() error {
@@ -901,7 +914,7 @@ func (d *Database) GetActivityStats() (map[string]any, error) {
 		COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN media_type = ? THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN media_type = ? THEN 1 ELSE 0 END), 0),
-		COALESCE(SUM(CASE WHEN status IN (?, ?) AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' AND timestamp > datetime('now', '-24 hours') THEN 1 ELSE 0 END), 0)
+		COALESCE(SUM(CASE WHEN status IN (?, ?) AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' AND julianday(timestamp) > julianday('now', '-24 hours') THEN 1 ELSE 0 END), 0)
 		FROM activity_logs`,
 		enums.ActivityStatusAdded, enums.ActivityStatusRequested,
 		enums.ActivityStatusFailed, enums.ActivityStatusRejected, enums.ActivityStatusSkipped,
@@ -930,7 +943,9 @@ func (d *Database) GetActivityDailyCounts(days int) (map[string]ActivityDailyCou
 
 	query := `
 		SELECT
-			date(timestamp) AS day,
+			-- The local date as written. date() would convert to UTC first and
+			-- move entries near midnight onto the neighbouring day.
+			substr(timestamp, 1, 10) AS day,
 			SUM(CASE WHEN status = ? AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' THEN 1 ELSE 0 END) AS added,
 			SUM(CASE WHEN status = ? AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' THEN 1 ELSE 0 END) AS requested,
 			SUM(CASE WHEN status = ? AND COALESCE(message, '') LIKE '[DRY RUN]%' THEN 1 ELSE 0 END) AS would_add,
