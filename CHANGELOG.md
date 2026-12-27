@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Security
+
+- Updated fasthttp, the web server under Fiber, to 1.70.0 for GO-2026-4950, an authorization bypass through double-encoded paths. Blockbusterr does not use the affected code, so this is a precaution.
+
 ## [2.1.0-rc.1] - 2026-12-26
 
 ### Added
