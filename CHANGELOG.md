@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Security
+
+- Updated fasthttp, the web server under Fiber, to 1.70.0 for GO-2026-4950, an authorization bypass through double-encoded paths. Blockbusterr does not use the affected code, so this is a precaution.
+
 ### Fixed
 
 - The "Latest" version in the footer is checked with GitHub at most every 6 hours instead of on every page load. GitHub allows 60 checks an hour per address, so browsing a lot showed "unavailable" and logged an error. If GitHub cannot be reached, the last known version is shown.
