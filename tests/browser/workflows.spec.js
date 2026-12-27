@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 const jobs = [
   { id: 'browser-one', name: 'Browser One', type: 'trending', source: 'tmdb', media: 'movie', limit: 20, enabled: true, rule_set_id: 'default-movies' },
@@ -203,4 +203,23 @@ test('Steven Lu is offered for popular movie jobs only', async ({ page }) => {
   await page.locator('#custom-type').selectOption('trending');
   await expect(source.locator('option[value="stevenlu"]')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('the latest version is looked up once and remembered across pages', async ({ page, githubReleases }) => {
+  const errors = [];
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto('/jobs');
+  await expect(page.locator('footer [data-latest-version]')).toHaveText('v9.9.9');
+  await page.goto('/activity');
+  await expect(page.locator('footer [data-latest-version]')).toHaveText('v9.9.9');
+  expect(githubReleases).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('a failed version lookup keeps the last known version', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('blockbusterr:latestRelease',
+    JSON.stringify({ tag_name: 'v1.2.3', checkedAt: Date.now() - 7 * 60 * 60 * 1000 })));
+  await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 403, json: { message: 'API rate limit exceeded' } }));
+  await page.goto('/jobs');
+  await expect(page.locator('footer [data-latest-version]')).toHaveText('v1.2.3');
 });
