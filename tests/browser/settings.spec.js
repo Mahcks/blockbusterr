@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 import http from 'node:http';
 
 async function restore(request, tmdb = '') {
