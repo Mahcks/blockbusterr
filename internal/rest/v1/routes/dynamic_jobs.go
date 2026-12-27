@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/gofiber/fiber/v2"
 	"github.com/google/uuid"
@@ -16,6 +17,9 @@ import (
 )
 
 // AddDynamicJobsRoutes adds the dynamic job management API endpoints
+// maxJobNameLength keeps names readable in the UI and the configuration file.
+const maxJobNameLength = 200
+
 func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 	validateMDBList := func(c *fiber.Ctx) error {
 		apiKey := gctx.Config().MDBList.APIKey
@@ -338,6 +342,9 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 		if err := validateNewAutomationInterval("job", job.SyncInterval); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 		}
+		if err := validateJobEdit(job); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
 		if err := validateDynamicJob(cfg, job); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{
 				"error": err.Error(),
@@ -394,6 +401,9 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 			}
 		}
 		if err := validateNewAutomationInterval("job", job.SyncInterval); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
+		if err := validateJobEdit(job); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 		}
 		if err := validateDynamicJob(cfg, job); err != nil {
@@ -642,6 +652,16 @@ func registerAccountAuthRoutes(router fiber.Router, gctx global.Context) {
 		}
 		return c.SendStatus(fiber.StatusNoContent)
 	})
+}
+
+// validateJobEdit holds rules for a job being created or changed now.
+// Restores and imports skip them, so configurations saved by earlier
+// versions stay loadable.
+func validateJobEdit(job config.DynamicJob) error {
+	if utf8.RuneCountInString(job.Name) > maxJobNameLength {
+		return fmt.Errorf("job name must be %d characters or fewer", maxJobNameLength)
+	}
+	return nil
 }
 
 // validateDynamicJob validates a DynamicJob configuration

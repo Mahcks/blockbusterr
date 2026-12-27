@@ -10,6 +10,12 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 - The Activity outcomes chart counts each entry on the day it happened in Blockbusterr's time zone. With `TZ` set, entries were counted on the day in UTC: west of UTC, an evening's activity appeared on the next day's bar and was missing from today's.
 - "Last 24 Hours" on the Activity page covers exactly the last 24 hours. With `TZ` set it covered from 18 to 30 hours, depending on the time zone.
 - The "Latest" version in the footer is checked with GitHub at most every 6 hours instead of on every page load. GitHub allows 60 checks an hour per address, so browsing a lot showed "unavailable" and logged an error. If GitHub cannot be reached, the last known version is shown.
+- **Add anyway** and **Block** in Activity now say whether they worked. A failure, such as Radarr being unreachable, showed nothing at all.
+- **Add anyway** in Jellyseerr / Seerr mode records the entry as Requested instead of Added.
+- **Add anyway** reports missing Radarr, Sonarr or Seerr settings, or a title without an ID, as 400 instead of 500, and failures from those services as 502.
+- Testing the Jellyseerr / Seerr connection reports an unreachable or failing server as 502, like Radarr and Sonarr, instead of 500.
+- The Trakt trending, popular and search API endpoints reject a `limit` that is not 1 to 1000. A negative limit crashed the request.
+- Job names are limited to 200 characters when a job is created or edited. Restoring a backup still accepts longer names.
 
 ### Security
 
