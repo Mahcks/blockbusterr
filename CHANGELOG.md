@@ -4,13 +4,15 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- The Activity outcomes chart counts each entry on the day it happened in Blockbusterr's time zone. With `TZ` set, entries were counted on the day in UTC: west of UTC, an evening's activity appeared on the next day's bar and was missing from today's.
+- "Last 24 Hours" on the Activity page covers exactly the last 24 hours. With `TZ` set it covered from 18 to 30 hours, depending on the time zone.
+- The "Latest" version in the footer is checked with GitHub at most every 6 hours instead of on every page load. GitHub allows 60 checks an hour per address, so browsing a lot showed "unavailable" and logged an error. If GitHub cannot be reached, the last known version is shown.
+
 ### Security
 
 - Updated fasthttp, the web server under Fiber, to 1.70.0 for GO-2026-4950, an authorization bypass through double-encoded paths. Blockbusterr does not use the affected code, so this is a precaution.
-
-### Fixed
-
-- The "Latest" version in the footer is checked with GitHub at most every 6 hours instead of on every page load. GitHub allows 60 checks an hour per address, so browsing a lot showed "unavailable" and logged an error. If GitHub cannot be reached, the last known version is shown.
 
 ### Validation
 
