@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- The Activity outcomes chart counts each entry on the day it happened in Blockbusterr's time zone. With `TZ` set, entries were counted on the day in UTC: west of UTC, an evening's activity appeared on the next day's bar and was missing from today's.
+
 ## [2.1.0-rc.1] - 2026-12-26
 
 ### Added

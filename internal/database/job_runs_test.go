@@ -169,3 +169,35 @@ func TestGetActivityDailyCountsAggregatesStatuses(t *testing.T) {
 		t.Fatalf("yesterday skipped = %d, want 1", counts[yesterdayKey].Skipped)
 	}
 }
+
+// Timestamps are stored with their UTC offset. SQLite's date() converts them
+// to UTC, which moved evening entries west of UTC (and early-morning entries
+// east of it) onto the wrong day of the Activity chart.
+func TestGetActivityDailyCountsUsesTheLocalDateOfEachEntry(t *testing.T) {
+	t.Parallel()
+
+	db, err := New(t.TempDir())
+	if err != nil {
+		t.Fatalf("New() error = %v", err)
+	}
+	t.Cleanup(func() { _ = db.Close() })
+
+	now := time.Now()
+	day := now.AddDate(0, 0, -2)
+	evening := time.Date(day.Year(), day.Month(), day.Day(), 23, 30, 0, 0, time.FixedZone("UTC-6", -6*3600))
+	morning := time.Date(day.Year(), day.Month(), day.Day(), 0, 30, 0, 0, time.FixedZone("UTC+5", 5*3600))
+	for i, at := range []time.Time{evening, morning} {
+		if err := db.LogActivity(ActivityLog{Timestamp: at, JobType: "test", MediaType: "movie", Title: fmt.Sprintf("T-%d", i), Status: "rejected"}); err != nil {
+			t.Fatalf("LogActivity() error = %v", err)
+		}
+	}
+
+	counts, err := db.GetActivityDailyCounts(7)
+	if err != nil {
+		t.Fatalf("GetActivityDailyCounts() error = %v", err)
+	}
+	key := day.Format("2006-01-02")
+	if counts[key].Rejected != 2 {
+		t.Fatalf("counts = %#v, want both entries on %s", counts, key)
+	}
+}

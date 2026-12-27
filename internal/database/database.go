@@ -930,7 +930,9 @@ func (d *Database) GetActivityDailyCounts(days int) (map[string]ActivityDailyCou
 
 	query := `
 		SELECT
-			date(timestamp) AS day,
+			-- The local date as written. date() would convert to UTC first and
+			-- move entries near midnight onto the neighbouring day.
+			substr(timestamp, 1, 10) AS day,
 			SUM(CASE WHEN status = ? AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' THEN 1 ELSE 0 END) AS added,
 			SUM(CASE WHEN status = ? AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' THEN 1 ELSE 0 END) AS requested,
 			SUM(CASE WHEN status = ? AND COALESCE(message, '') LIKE '[DRY RUN]%' THEN 1 ELSE 0 END) AS would_add,
