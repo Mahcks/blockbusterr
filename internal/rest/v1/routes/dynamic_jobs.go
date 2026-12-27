@@ -339,6 +339,9 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 				job.RuleSetID = config.DefaultMoviesRuleSetID
 			}
 		}
+		if err := validateNewAutomationInterval("job", job.SyncInterval); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+		}
 		if err := validateJobEdit(job); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 		}
@@ -396,6 +399,9 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 			} else {
 				job.RuleSetID = config.DefaultMoviesRuleSetID
 			}
+		}
+		if err := validateNewAutomationInterval("job", job.SyncInterval); err != nil {
+			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
 		}
 		if err := validateJobEdit(job); err != nil {
 			return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})

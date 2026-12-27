@@ -47,8 +47,8 @@ func FuzzSyncInterval(f *testing.F) {
 			return
 		}
 		if schedule == nil {
-			if duration <= 0 {
-				t.Fatalf("accepted nonpositive duration: %q", value)
+			if duration < MinSyncInterval {
+				t.Fatalf("accepted duration below the minimum: %q", value)
 			}
 		} else {
 			now := time.Now()

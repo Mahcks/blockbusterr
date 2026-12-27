@@ -331,3 +331,31 @@ func TestImportsRejectNonFiniteNumbersWithoutChangingConfig(t *testing.T) {
 		}
 	}
 }
+
+// Earlier versions accepted schedules under a minute. Their backups must still
+// restore; the scheduler raises such schedules to the minimum.
+func TestRestoreAcceptsSubMinuteSchedulesFromEarlierVersions(t *testing.T) {
+	cfg := portableTestConfig(t)
+	cfg.Jobs.SyncInterval = "30s"
+	if len(cfg.Jobs.List) == 0 {
+		t.Fatal("portable test config has no jobs")
+	}
+	cfg.Jobs.List[0].SyncInterval = "1ns"
+	if err := cfg.Save(); err != nil {
+		t.Fatal(err)
+	}
+	app := configRoutesTestApp(cfg)
+	response, err := app.Test(httptest.NewRequest("GET", "/config/backup", nil), -1)
+	if err != nil {
+		t.Fatal(err)
+	}
+	backup, err := io.ReadAll(response.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	response = uploadConfig(t, app, "/config/restore", backup)
+	if response.StatusCode != fiber.StatusOK {
+		body, _ := io.ReadAll(response.Body)
+		t.Fatalf("status=%d body=%s", response.StatusCode, body)
+	}
+}
