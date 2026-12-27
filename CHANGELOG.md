@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- A damaged database file is now reported at startup with a clear error that says what to do. Before, blockbusterr started silently and Job Runs could quietly fail to save.
+
 ## [2.1.0-rc.1] - 2026-12-26
 
 ### Added
