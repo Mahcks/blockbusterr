@@ -91,7 +91,7 @@ func AddJobsRoutes(router fiber.Router, gctx global.Context) {
 	router.Post("/jobs/trigger/:job", legacyEndpoint, func(c *fiber.Ctx) error {
 		jobName := c.Params("job")
 		cfg := gctx.Config()
-		dryRun := jobs.DryRunEnabled(gctx.Metadata().Version)
+		dryRun := jobs.AllJobsDryRun(gctx.Metadata().Version, cfg)
 
 		switch jobName {
 		case "trending-movies":

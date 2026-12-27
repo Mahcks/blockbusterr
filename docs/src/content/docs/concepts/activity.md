@@ -26,7 +26,7 @@ Use the job, status, and title filters to narrow down the history. Open an entry
 | Blocked | The title was stopped by a blocking decision | Read the detailed reason and relevant title exception or rule |
 | Failed | A fetch, lookup, or delivery operation could not complete | Check the error, credentials, connection, and provider availability |
 
-Dry-run can record **Added** and **Requested** entries with a `[DRY RUN]` message. Those are simulated outcomes. They do not prove that anything was sent to another app.
+Dry-run can record **Added** and **Requested** entries with a `[DRY RUN]` message. Those are simulated outcomes. They do not prove that anything was sent to another app. From v2.1.0 their outcome shows as **would add** or **would request**.
 
 A **Completed** Job Run means the execution finished. It does not mean every candidate passed, or that every delivered title has downloaded. A run with zero additions can be working correctly.
 

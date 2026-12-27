@@ -43,7 +43,20 @@
       </div>
     </header>
 
-    <main id="main-content" tabindex="-1" class="mx-auto flex min-h-[calc(100vh-57px)] w-full max-w-7xl flex-col px-4 pt-5 sm:px-6 lg:px-8">{{embed}}</main>
+    <main id="main-content" tabindex="-1" class="mx-auto flex min-h-[calc(100vh-57px)] w-full max-w-7xl flex-col px-4 pt-5 sm:px-6 lg:px-8">
+      {{if .DryRun}}
+      <aside class="readiness-inline" aria-label="Dry-run mode" data-dry-run-notice>
+        <i data-lucide="shield-check" aria-hidden="true"></i>
+        {{if .DryRunForced}}
+        <span><strong>Dry run is on for every job.</strong> {{if eq .Version "dev"}}This is a development build, which never delivers.{{else}}It is set by <code>BLOCKBUSTERR_DRY_RUN</code> on the container; remove it and recreate the container to deliver.{{end}} Jobs log what they would do but send nothing to Radarr, Sonarr, Jellyseerr, or Seerr.</span>
+        {{else}}
+        <span><strong>Dry run is on for every job.</strong> Jobs log what they would do but send nothing to Radarr, Sonarr, Jellyseerr, or Seerr.</span>
+        <a href="/config#automation">Change in Settings</a>
+        {{end}}
+      </aside>
+      {{end}}
+      {{embed}}
+    </main>
     <div id="notification-container" class="fixed right-4 top-4 z-50 max-w-[calc(100vw-2rem)] space-y-2" aria-live="polite"></div>
   </body>
 </html>

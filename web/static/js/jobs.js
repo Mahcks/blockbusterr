@@ -258,6 +258,7 @@
                   <span class="truncate text-sm font-medium text-slate-100">${escapeHTML(job.name)}</span>
                   ${isLegacy ? '<span class="text-xs text-slate-500">Legacy</span>' : ''}
                   ${job.enabled ? '' : '<span class="text-xs text-slate-500">Disabled</span>'}
+                  ${job.dry_run === true ? '<span class="text-xs font-medium text-slate-400" title="Logs what it would do; sends nothing">Dry run</span>' : ''}
                   ${unavailable ? '<span class="text-xs font-medium text-amber-300">Setup required</span>' : ''}
                 </span>
                 <span class="mt-0.5 block truncate text-xs text-slate-500">${escapeHTML(capitalize(job.type))} · ${job.limit} items${job.selection_cycle === true ? ' · Ranked selection' : ''}</span>
@@ -620,6 +621,7 @@
           enabled: true,
           limit: parseInt(formData.get('limit')),
 		  delivery_limit: parseInt(formData.get('delivery_limit')) || 0,
+		  dry_run: formData.get('dry_run') === 'on',
 		  selection_cycle: formData.get('selection_cycle') === 'on',
 		  minimum_picks: parseInt(formData.get('minimum_picks')) || 0,
 		  repeat_policy: formData.get('repeat_policy') || '',
@@ -768,6 +770,12 @@
   }
 
   // Job Configuration Modal
+  // Run Now uses the saved job, so its label follows the saved setting.
+  function updateRunButtonLabel(job) {
+	const allDryRun = document.getElementById('jobs-page')?.dataset.dryRun === 'true';
+	document.getElementById('modal-run-button').textContent = allDryRun || job?.dry_run === true ? 'Dry Run' : 'Run Now';
+  }
+
   async function openJobModal(jobId, trigger) {
     const request = ++jobModalRequest;
     let job;
@@ -798,6 +806,8 @@
     document.getElementById('modal-limit').value = job.limit;
     document.getElementById('modal-delivery-limit').value = job.delivery_limit || 0;
 	document.getElementById('modal-selection-cycle').checked = job.selection_cycle === true;
+	document.getElementById('modal-dry-run').checked = job.dry_run === true;
+	updateRunButtonLabel(job);
 	document.getElementById('modal-minimum-picks').value = job.minimum_picks || 0;
 	updateSelectionFields('modal');
 	document.getElementById('modal-repeat-policy').value = job.repeat_policy || '';
@@ -1253,6 +1263,7 @@
       source: document.getElementById('modal-source').value || 'trakt',
       limit: parseInt(document.getElementById('modal-limit').value),
 	  delivery_limit: parseInt(document.getElementById('modal-delivery-limit').value) || 0,
+	  dry_run: document.getElementById('modal-dry-run').checked,
 	  selection_cycle: document.getElementById('modal-selection-cycle').checked,
 	  minimum_picks: parseInt(document.getElementById('modal-minimum-picks').value) || 0,
 	  repeat_policy: document.getElementById('modal-repeat-policy').value || '',
@@ -1324,6 +1335,7 @@
       }
       currentJob = savedJob;
 	  updateSelectionFields('modal');
+	  updateRunButtonLabel(savedJob);
       jobFormSnapshot = serializeJobForm();
       updateJobDirtyState();
 

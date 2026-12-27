@@ -118,3 +118,37 @@ func TestDryRunChangesNothing(t *testing.T) {
 		t.Errorf("dry run changed the services: Radarr %v, Sonarr %v, %d Seerr requests", movies, shows, len(requests))
 	}
 }
+
+// A release build with BLOCKBUSTERR_DRY_RUN unset: dry run set on one job, or
+// for every job in Settings, must change nothing, and turning the Settings
+// switch off again must let the same job deliver.
+func TestJobAndSettingsDryRunChangeNothing(t *testing.T) {
+	resetLibraries(t)
+	saveSettings(t, nil)
+	t.Cleanup(func() { saveSettings(t, map[string]string{"jobs.dry_run_present": "true", "jobs.dry_run": ""}) })
+
+	for _, mode := range []string{"direct", "jellyseerr"} {
+		trial := createJob(t, job{Name: "E2E job dry run " + mode, Type: "trending", Source: "tmdb", Media: "movie", Limit: 20, Mode: mode, DryRun: true})
+		if run := runJob(t, trial.ID); run.Status == enums.JobRunStatusFailed || run.TotalFound == 0 {
+			t.Errorf("%s = %+v, want it to complete and find titles", trial.Name, run)
+		}
+	}
+	if movies, requests := radarrTMDBIDs(t), seerrRequests(t); len(movies)+len(requests) != 0 {
+		t.Fatalf("a job in dry run changed the services: Radarr %v, %d Seerr requests", movies, len(requests))
+	}
+
+	saveSettings(t, map[string]string{"jobs.dry_run_present": "true", "jobs.dry_run": "true"})
+	live := createJob(t, job{Name: "E2E live job", Type: "trending", Source: "tmdb", Media: "movie", Limit: 20, Mode: "direct"})
+	if run := runJob(t, live.ID); run.Status == enums.JobRunStatusFailed || run.TotalFound == 0 {
+		t.Errorf("live job under Settings dry run = %+v, want it to complete and find titles", run)
+	}
+	if movies := radarrTMDBIDs(t); len(movies) != 0 {
+		t.Fatalf("dry run in Settings changed Radarr: %v", movies)
+	}
+
+	saveSettings(t, map[string]string{"jobs.dry_run_present": "true", "jobs.dry_run": ""})
+	runJob(t, live.ID)
+	if movies := radarrTMDBIDs(t); len(movies) == 0 {
+		t.Fatal("with dry run off in Settings, the live job added nothing to Radarr")
+	}
+}

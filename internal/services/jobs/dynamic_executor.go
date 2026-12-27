@@ -420,6 +420,7 @@ func (e *DynamicJobExecutor) discoveryForJob(job config.DynamicJob) (*DiscoveryC
 
 // RunDynamicJob is a convenience function to run a dynamic job
 func RunDynamicJob(ctx context.Context, cfg *config.Config, db *database.Database, job config.DynamicJob, dryRun bool) error {
+	dryRun = JobDryRun(dryRun, cfg, job)
 	executor := &DynamicJobExecutor{
 		Config:   cfg,
 		Database: db,
@@ -429,5 +430,6 @@ func RunDynamicJob(ctx context.Context, cfg *config.Config, db *database.Databas
 }
 
 func RunSelectedDynamicJob(ctx context.Context, cfg *config.Config, db *database.Database, job config.DynamicJob, dryRun bool, selection map[string]ScoreInfo, movies []integrations.Movie, shows []integrations.Show) (JobExecutionSummary, error) {
+	dryRun = JobDryRun(dryRun, cfg, job)
 	return (&DynamicJobExecutor{Config: cfg, Database: db, DryRun: dryRun, Selection: selection, Movies: movies, Shows: shows}).execute(ctx, job)
 }

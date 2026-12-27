@@ -166,7 +166,17 @@ These are **title-count limits**, not gigabyte limits or free-space checks. One 
 
 **Preview** evaluates a selected job without delivering its candidates. It still reads discovery providers and checks available integration state, so working credentials are needed. It does not consume delivery slots or start repeat cooldowns.
 
-For a deployment-wide trial, set this environment variable and recreate the container with its existing data mount:
+From v2.1.0, dry run can be turned on in three places. Each one can only add dry run, never lift it:
+
+| Where | What it covers | How to turn it off |
+| --- | --- | --- |
+| **Dry run** on a job | That job only. New custom jobs and jobs from recipes start with it on. | Clear it in the job editor and save. |
+| **Dry run for every job** in **Settings → Automation** | Every job, including ranked selection | Clear it in Settings and save. |
+| `BLOCKBUSTERR_DRY_RUN=true` on the container | Every job, and the switches above cannot override it | Remove the variable and recreate the container. |
+
+A job in dry run that takes part in ranked selection still competes for winner slots, so the cycle shows what it would choose, but nothing it picks is sent. Every page shows a notice while dry run covers every job, and Activity Entries from a dry run show **would add** or **would request**. **Add anyway** on an Activity Entry is not affected by dry run: it always sends, and asks first.
+
+In v2.0.2 and earlier, only the environment variable exists. To use it, set it and recreate the container with its existing data mount:
 
 ```yaml
 # Add to the Blockbusterr service's existing Docker Compose environment section.

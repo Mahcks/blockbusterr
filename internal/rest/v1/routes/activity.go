@@ -192,7 +192,16 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 		// Check if this is an HTMX request (wants HTML)
 		if c.Get("HX-Request") == "true" {
 			// For HTMX, return the table with pagination controls
+			cfg := gctx.Config()
+			dryRunJobs := map[string]bool{}
+			for _, job := range cfg.Jobs.List {
+				if job.DryRun {
+					dryRunJobs[job.ID] = true
+				}
+			}
 			return c.Render("activity_table", fiber.Map{
+				"DryRun":       jobs.AllJobsDryRun(gctx.Metadata().Version, cfg),
+				"DryRunJobs":   dryRunJobs,
 				"Logs":         result.Groups,
 				"Page":         page,
 				"PageSize":     pageSize,
@@ -259,7 +268,7 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 		if db == nil {
 			return c.JSON(fiber.Map{
 				"labels": []string{}, "dates": []string{}, "added": []int{}, "requested": []int{}, "would_add": []int{}, "would_request": []int{},
-				"rejected": []int{}, "skipped": []int{}, "failed": []int{}, "dry_run": jobs.DryRunEnabled(gctx.Metadata().Version),
+				"rejected": []int{}, "skipped": []int{}, "failed": []int{}, "dry_run": jobs.AllJobsDryRun(gctx.Metadata().Version, gctx.Config()),
 			})
 		}
 
@@ -322,7 +331,13 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 		chartData["rejected"] = rejected
 		chartData["skipped"] = skipped
 		chartData["failed"] = failed
-		chartData["dry_run"] = jobs.DryRunEnabled(gctx.Metadata().Version)
+		// Show simulated deliveries whenever there are any: a single job can be
+		// in dry run while the others deliver.
+		simulated := false
+		for i := range wouldAdd {
+			simulated = simulated || wouldAdd[i] > 0 || wouldRequest[i] > 0
+		}
+		chartData["dry_run"] = simulated || jobs.AllJobsDryRun(gctx.Metadata().Version, gctx.Config())
 
 		return c.JSON(chartData)
 	})

@@ -460,6 +460,15 @@
               <p class="svc-help">How often jobs run by default, e.g. 1h, 30m, or a cron expression.</p>
             </div>
           </div>
+          <input type="hidden" name="jobs.dry_run_present" value="true">
+          {{if .DryRunForced}}<input type="hidden" name="jobs.dry_run" value="{{if .Config.Jobs.DryRun}}true{{end}}">{{end}}
+          <label class="selection-toggle mt-4">
+            <input type="checkbox" name="jobs.dry_run" value="true" id="jobs-dry-run" {{if or .Config.Jobs.DryRun .DryRunForced}}checked{{end}} {{if .DryRunForced}}disabled{{end}}>
+            <span>
+              <span class="selection-toggle-title">Dry run for every job</span>
+              <span class="selection-toggle-help">{{if .DryRunForced}}Locked on by {{if eq .Version "dev"}}this development build{{else}}<code>BLOCKBUSTERR_DRY_RUN</code>{{end}}.{{else}}Jobs log what they would do but send nothing. Each job also has its own dry run switch.{{end}}</span>
+            </span>
+          </label>
         </div>
 
         <details class="settings-disclosure" {{if .Config.Scoring.Enabled}}open{{end}}>
@@ -580,7 +589,7 @@
                     <input type="checkbox" name="jobs.selection.members" value="{{.ID}}" {{if .SelectionCycle}}checked{{end}}>
                     <span>
                       <strong>{{.Name}}</strong>
-                      <small>{{.Source}} · {{.MediaType}}{{if not .Enabled}} · job disabled{{end}}{{if gt .MinimumPicks 0}} · {{.MinimumPicks}} minimum{{end}}</small>
+                      <small>{{.Source}} · {{.MediaType}}{{if not .Enabled}} · job disabled{{end}}{{if .DryRun}} · dry run{{end}}{{if gt .MinimumPicks 0}} · {{.MinimumPicks}} minimum{{end}}</small>
                     </span>
                   </label>
                   <a href="/jobs?job={{.ID}}">Edit job</a>

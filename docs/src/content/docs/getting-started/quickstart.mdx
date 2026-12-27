@@ -110,7 +110,7 @@ When the results look right:
 
 1. Disable other jobs you are not ready to run. Enabled duration-based jobs can run when Blockbusterr starts.
 2. Remove `BLOCKBUSTERR_DRY_RUN` or set it to `false` in your container settings and recreate the container with the same data mount. With Compose, use `docker compose up -d blockbusterr` after editing the environment.
-3. Confirm the dry-run banner is gone. Enable your job if you disabled it or used a recipe.
+3. Confirm the dry-run banner is gone. Enable your job if you disabled it or used a recipe. From v2.1.0, also clear **Dry run** in the job editor: new custom jobs and recipe jobs start with it on.
 4. Check Activity for a startup run before choosing **Run now**; the daily job may already have run.
 5. Open Radarr and confirm that the added titles appear.
 

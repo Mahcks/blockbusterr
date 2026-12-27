@@ -21,6 +21,19 @@ func DryRunEnabled(version string) bool {
 	return err == nil && enabled
 }
 
+// AllJobsDryRun reports whether no job may deliver: dry run is forced for the
+// installation, or turned on for every job in Settings.
+func AllJobsDryRun(version string, cfg *config.Config) bool {
+	return DryRunEnabled(version) || (cfg != nil && cfg.Jobs.DryRun)
+}
+
+// JobDryRun reports whether one run of job delivers nothing. forced is the
+// installation-wide value its caller computed; Settings and the job itself can
+// only add dry run, never lift it.
+func JobDryRun(forced bool, cfg *config.Config, job config.DynamicJob) bool {
+	return forced || (cfg != nil && cfg.Jobs.DryRun) || job.DryRun
+}
+
 // JobConfig contains common configuration for all jobs
 type JobConfig struct {
 	JobID               string // Unique identifier for the job

@@ -121,6 +121,16 @@ func preserveBlankSecret(c *fiber.Ctx, field string, destination *string) {
 	}
 }
 
+// withDryRun adds what every page needs to show whether jobs deliver:
+// DryRunForced when BLOCKBUSTERR_DRY_RUN or a development build forces dry
+// run, and DryRun when no job delivers, forced or set in Settings.
+func (rg *RouteGroup) withDryRun(data fiber.Map) fiber.Map {
+	forced := jobs.DryRunEnabled(rg.gctx.Metadata().Version)
+	data["DryRunForced"] = forced
+	data["DryRun"] = forced || rg.gctx.Config().Jobs.DryRun
+	return data
+}
+
 // RegisterUIRoutes handles web UI routes
 func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 	// Root route for web UI - show jobs page with full context
@@ -133,15 +143,14 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 		}
 		cfg := rg.gctx.Config()
 		discoveryDisabled := len(jobs.ConfiguredDiscoveryProviders(cfg)) == 0
-		return c.Render("jobs", fiber.Map{
+		return c.Render("jobs", rg.withDryRun(fiber.Map{
 			"Title":             "Blockbusterr - Jobs",
 			"Config":            cfg,
 			"Version":           rg.gctx.Metadata().Version,
 			"AlertInfo":         alert,
 			"DiscoveryDisabled": discoveryDisabled,
 			"Readiness":         assessReadiness(cfg),
-			"DryRun":            jobs.DryRunEnabled(rg.gctx.Metadata().Version),
-		}, "base")
+		}), "base")
 	})
 
 	// Configuration page route
@@ -157,14 +166,14 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 		if db := rg.gctx.Database(); db != nil {
 			budgetUsage, _ = db.GetDeliveryBudgetUsage(cfg.Jobs.GlobalPeriod)
 		}
-		return c.Render("index", fiber.Map{
+		return c.Render("index", rg.withDryRun(fiber.Map{
 			"Title":       "Blockbusterr - Configuration",
 			"Config":      cfg,
 			"Version":     rg.gctx.Metadata().Version,
 			"AlertInfo":   alert,
 			"Readiness":   assessReadiness(cfg),
 			"BudgetUsage": budgetUsage,
-		}, "base")
+		}), "base")
 	})
 
 	// Jobs page route (explicit)
@@ -177,26 +186,25 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 		}
 		cfg := rg.gctx.Config()
 		discoveryDisabled := len(jobs.ConfiguredDiscoveryProviders(cfg)) == 0
-		return c.Render("jobs", fiber.Map{
+		return c.Render("jobs", rg.withDryRun(fiber.Map{
 			"Title":             "Blockbusterr - Jobs",
 			"Config":            cfg,
 			"Version":           rg.gctx.Metadata().Version,
 			"AlertInfo":         alert,
 			"DiscoveryDisabled": discoveryDisabled,
 			"Readiness":         assessReadiness(cfg),
-			"DryRun":            jobs.DryRunEnabled(rg.gctx.Metadata().Version),
-		}, "base")
+		}), "base")
 	})
 
 	// Activity log page route
 	app.Get("/activity", func(c *fiber.Ctx) error {
 		cfg := rg.gctx.Config()
-		return c.Render("activity", fiber.Map{
+		return c.Render("activity", rg.withDryRun(fiber.Map{
 			"Title":     "Blockbusterr - Activity Log",
 			"Config":    cfg,
 			"Version":   rg.gctx.Metadata().Version,
 			"Readiness": assessReadiness(cfg),
-		}, "base")
+		}), "base")
 	})
 
 	// Config save route. Validates every value before mutating the live
@@ -377,6 +385,11 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 			cfg.Jobs.GlobalPeriod = globalPeriod
 			cfg.Jobs.RepeatPolicy = string(repeatPolicy)
 			cfg.Jobs.Selection.Enabled = selectionEnabled
+			// Only a form that shows the switch may change it, so a save that
+			// leaves it out can never turn delivery back on.
+			if c.FormValue("jobs.dry_run_present") == "true" {
+				cfg.Jobs.DryRun = c.FormValue("jobs.dry_run") == "true"
+			}
 			cfg.Jobs.Selection.SyncInterval = selectionInterval
 			cfg.Jobs.Selection.MovieLimit = selectionMovieLimit
 			cfg.Jobs.Selection.ShowLimit = selectionShowLimit
@@ -831,11 +844,11 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 
 	// Filters page route
 	app.Get("/filters", func(c *fiber.Ctx) error {
-		return c.Render("filters", fiber.Map{
+		return c.Render("filters", rg.withDryRun(fiber.Map{
 			"Title":   "Blockbusterr - Filters",
 			"Config":  rg.gctx.Config(),
 			"Version": rg.gctx.Metadata().Version,
-		}, "base")
+		}), "base")
 	})
 
 }

@@ -2,12 +2,6 @@
 
 <!-- Info Alert -->
 {{template "alert-info" .AlertInfo}}
-{{if .DryRun}}
-<aside class="readiness-inline" aria-label="Dry-run mode">
-  <i data-lucide="shield-check" aria-hidden="true"></i>
-  <span><strong>Dry-run mode is active.</strong> Scheduled jobs and Run Now evaluate and log decisions without sending anything to Radarr, Sonarr, Jellyseerr, or Seerr.</span>
-</aside>
-{{end}}
 {{if not .Readiness.Complete}}
 <aside class="readiness-inline" aria-label="Setup status">
   <i data-lucide="circle-alert" aria-hidden="true"></i>
@@ -394,6 +388,13 @@
 
           <div class="job-nested-panel p-3">
             <label class="flex items-start gap-3">
+              <input type="checkbox" id="custom-dry-run" name="dry_run" class="mt-1" checked>
+              <span><strong>Dry run</strong><span class="block text-xs text-slate-400">Log what this job would add or request without sending anything. In ranked selection its picks still take winner slots. Turn it off once its Activity Entries look right.</span></span>
+            </label>
+          </div>
+
+          <div class="job-nested-panel p-3">
+            <label class="flex items-start gap-3">
               <input type="checkbox" id="custom-selection-cycle" name="selection_cycle" class="mt-1">
               <span><strong>Include in ranked selection</strong><span class="block text-xs text-slate-400">Run with other participating jobs instead of on its own schedule.</span></span>
             </label>
@@ -721,6 +722,13 @@
               <input type="number" id="modal-delivery-limit" name="delivery_limit" min="0" class="w-full rounded-lg transition" />
               <p class="text-xs text-slate-400 mt-1">Maximum winners this job contributes per run or ranked cycle. Zero is unlimited.</p>
             </div>
+          </div>
+
+          <div class="job-nested-panel p-3">
+            <label class="flex items-start gap-3">
+              <input type="checkbox" id="modal-dry-run" name="dry_run" class="mt-1">
+              <span><strong>Dry run</strong><span class="block text-xs text-slate-400">Log what this job would add or request without sending anything. In ranked selection its picks still take winner slots.</span></span>
+            </label>
           </div>
 
           <!-- Period field (for favorited/played/watched/collected jobs) - shown in main form -->
