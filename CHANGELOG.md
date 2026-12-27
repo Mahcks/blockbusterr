@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- **Add anyway** on a title that Jellyseerr / Seerr has already requested, or that Radarr or Sonarr already has, says so and records the entry as Skipped, as a job would. It showed "request failed with status 409" as an error. In Seerr mode the success message says "requested" instead of "added".
+
 ## [2.1.0-rc.2] - 2026-12-27
 
 ### Fixed

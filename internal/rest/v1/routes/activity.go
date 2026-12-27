@@ -448,7 +448,25 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 		}
 
 		// Call the manual add logic
+		viaSeerr := gctx.Config().Jobs.Mode == "jellyseerr" || gctx.Config().Jobs.Mode == ""
 		err = addMediaManually(c.Context(), gctx, log)
+		if integrations.IsDuplicateError(err) {
+			// What the user wanted is already the case; record it as a job would.
+			note, message := "Already requested", log.Title+" is already requested in Jellyseerr / Seerr"
+			if !viaSeerr {
+				service := "Radarr"
+				if log.MediaType == string(enums.MediaTypeShow) {
+					service = "Sonarr"
+				}
+				note, message = "Already in "+service, log.Title+" is already in "+service
+			}
+			if err := db.UpdateActivityLogStatus(id, string(enums.ActivityStatusSkipped), note); err != nil {
+				return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+					"error": "Failed to update activity log",
+				})
+			}
+			return c.JSON(fiber.Map{"success": true, "message": message})
+		}
 		if err != nil {
 			status := integrationErrorStatus(err)
 			if errors.Is(err, errNotAddable) {
@@ -460,9 +478,9 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 		}
 
 		// Update the activity log status
-		status, note := enums.ActivityStatusAdded, "Manually added by user"
-		if mode := gctx.Config().Jobs.Mode; mode == "jellyseerr" || mode == "" {
-			status, note = enums.ActivityStatusRequested, "Manually requested by user"
+		status, note, done := enums.ActivityStatusAdded, "Manually added by user", "added"
+		if viaSeerr {
+			status, note, done = enums.ActivityStatusRequested, "Manually requested by user", "requested"
 		}
 		err = db.UpdateActivityLogStatus(id, string(status), note)
 		if err != nil {
@@ -473,7 +491,7 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 
 		return c.JSON(fiber.Map{
 			"success": true,
-			"message": fmt.Sprintf("%s has been added successfully", log.Title),
+			"message": fmt.Sprintf("%s has been %s", log.Title, done),
 		})
 	})
 
