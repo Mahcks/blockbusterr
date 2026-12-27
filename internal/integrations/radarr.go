@@ -149,6 +149,9 @@ func (r *Radarr) GetSystemStatus(ctx context.Context) (*SystemStatus, error) {
 	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
+	if err := checkAppName("Radarr", status.AppName, status.Version); err != nil {
+		return nil, err
+	}
 
 	return &status, nil
 }
