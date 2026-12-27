@@ -901,7 +901,7 @@ func (d *Database) GetActivityStats() (map[string]any, error) {
 		COALESCE(SUM(CASE WHEN status = ? THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN media_type = ? THEN 1 ELSE 0 END), 0),
 		COALESCE(SUM(CASE WHEN media_type = ? THEN 1 ELSE 0 END), 0),
-		COALESCE(SUM(CASE WHEN status IN (?, ?) AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' AND timestamp > datetime('now', '-24 hours') THEN 1 ELSE 0 END), 0)
+		COALESCE(SUM(CASE WHEN status IN (?, ?) AND COALESCE(message, '') NOT LIKE '[DRY RUN]%' AND julianday(timestamp) > julianday('now', '-24 hours') THEN 1 ELSE 0 END), 0)
 		FROM activity_logs`,
 		enums.ActivityStatusAdded, enums.ActivityStatusRequested,
 		enums.ActivityStatusFailed, enums.ActivityStatusRejected, enums.ActivityStatusSkipped,
