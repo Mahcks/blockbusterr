@@ -142,6 +142,9 @@ type DynamicJob struct {
 	RecommendationSeeds []int                   `mapstructure:"recommendation_seeds" json:"recommendation_seeds,omitempty" yaml:"recommendation_seeds,omitempty"`
 	RecommendationList  *RecommendationSeedList `mapstructure:"recommendation_list" json:"recommendation_list,omitempty" yaml:"recommendation_list,omitempty"`
 	SeriesType          string                  `mapstructure:"series_type" json:"series_type,omitempty" yaml:"series_type,omitempty"`
+	// DryRun makes this job evaluate and log decisions without delivering
+	// anything. New jobs created in the UI start with it on.
+	DryRun bool `mapstructure:"dry_run" json:"dry_run" yaml:"dry_run,omitempty"`
 }
 
 // Config represents the application configuration
@@ -218,7 +221,9 @@ type Config struct {
 		GlobalLimitShows  int    `mapstructure:"global_limit_shows" json:"global_limit_shows" yaml:"global_limit_shows,omitempty"`
 		GlobalPeriod      string `mapstructure:"global_period" json:"global_period" yaml:"global_period,omitempty"` // daily, weekly, monthly
 		RepeatPolicy      string `mapstructure:"repeat_policy" json:"repeat_policy" yaml:"repeat_policy,omitempty"`
-		Selection         struct {
+		// DryRun pauses delivery for every job from Settings.
+		DryRun    bool `mapstructure:"dry_run" json:"dry_run" yaml:"dry_run,omitempty"`
+		Selection struct {
 			Enabled      bool   `mapstructure:"enabled" json:"enabled" yaml:"enabled"`
 			SyncInterval string `mapstructure:"sync_interval" json:"sync_interval" yaml:"sync_interval,omitempty"`
 			MovieLimit   int    `mapstructure:"movie_limit" json:"movie_limit" yaml:"movie_limit,omitempty"`

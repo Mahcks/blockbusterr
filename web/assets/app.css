@@ -1772,6 +1772,7 @@
   .activity-status-rejected { color: rgb(248 113 113); background: rgb(127 29 29 / 20%); border-color: rgb(153 27 27 / 50%); }
   .activity-status-failed { color: rgb(216 180 254); background: rgb(88 28 135 / 22%); border-color: rgb(107 33 168 / 50%); }
   .activity-status-skipped { color: rgb(250 204 21); background: rgb(113 63 18 / 20%); border-color: rgb(133 77 14 / 45%); }
+  .activity-status-simulated { color: rgb(161 161 170); background: rgb(63 63 70 / 25%); border-style: dashed; border-color: rgb(82 82 91); }
   .activity-status-blocked { color: rgb(148 163 184); background: rgb(51 65 85 / 25%); border-color: var(--border-strong); }
 
   .activity-row-actions {

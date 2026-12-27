@@ -4,6 +4,12 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Added
+
+- Dry run can be turned on for one job, in the job editor, or for every job, in **Settings → Automation**, without recreating the container. New custom jobs and jobs from recipes start in dry run. `BLOCKBUSTERR_DRY_RUN=true` still forces dry run for every job, and the page then says so. These switches can only add dry run: none of them can lift another.
+- Every page shows a notice while dry run covers every job. Before, it appeared only on the Jobs page, so an installation left in dry run after setup looked as if it were delivering.
+- Activity Entries from a dry run show **would add** or **would request** in grey instead of the normal outcome, and the outcomes chart shows simulated deliveries whenever there are any. **Add anyway** still sends for real, and says so in its confirmation while dry run is on.
+
 ### Fixed
 
 - **Add anyway** on a title that Jellyseerr / Seerr has already requested, or that Radarr or Sonarr already has, says so and records the entry as Skipped, as a job would. It showed "request failed with status 409" as an error. In Seerr mode the success message says "requested" instead of "added".

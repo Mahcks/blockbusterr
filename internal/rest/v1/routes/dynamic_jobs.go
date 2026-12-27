@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"encoding/json"
 	"errors"
 	"fmt"
 	"slices"
@@ -263,7 +264,7 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 				cfg.RuleSets = append(cfg.RuleSets, rules)
 				ruleSetID = rules.ID
 			}
-			job = config.DynamicJob{ID: uuid.NewString(), Name: recipe.Name, Enabled: false, Type: recipe.Type, Source: recipe.Source, MediaType: recipe.MediaType, Limit: recipe.Limit, DeliveryLimit: recipe.DeliveryLimit, Period: recipe.Period, SyncInterval: recipe.SyncInterval, Mode: recipe.Mode, SeriesType: recipe.SeriesType, RuleSetID: ruleSetID}
+			job = config.DynamicJob{ID: uuid.NewString(), Name: recipe.Name, Enabled: false, Type: recipe.Type, Source: recipe.Source, MediaType: recipe.MediaType, Limit: recipe.Limit, DeliveryLimit: recipe.DeliveryLimit, Period: recipe.Period, SyncInterval: recipe.SyncInterval, Mode: recipe.Mode, SeriesType: recipe.SeriesType, RuleSetID: ruleSetID, DryRun: true}
 			if recipe.List != nil {
 				locator := *recipe.List
 				job.List = &locator
@@ -393,6 +394,11 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 
 		// Validate the job
 		cfg := gctx.Config()
+		// A client that does not know dry run, such as a page loaded before
+		// an upgrade, must not switch the job to delivering by leaving it out.
+		if existing := cfg.GetDynamicJobByID(jobID); existing != nil && !jsonHasField(c.Body(), "dry_run") {
+			job.DryRun = existing.DryRun
+		}
 		if job.RuleSetID == "" {
 			if job.MediaType == "show" {
 				job.RuleSetID = config.DefaultShowsRuleSetID
@@ -505,9 +511,11 @@ func AddDynamicJobsRoutes(router fiber.Router, gctx global.Context) {
 			return c.Status(fiber.StatusServiceUnavailable).JSON(fiber.Map{"error": "Job execution is unavailable"})
 		}
 
-		return c.Status(fiber.StatusAccepted).JSON(fiber.Map{
-			"message": fmt.Sprintf("Job '%s' started", targetJob.Name),
-		})
+		message := fmt.Sprintf("Job '%s' started", targetJob.Name)
+		if jobs.JobDryRun(dryRun, cfg, *targetJob) {
+			message = fmt.Sprintf("Job '%s' started as a dry run: nothing will be sent", targetJob.Name)
+		}
+		return c.Status(fiber.StatusAccepted).JSON(fiber.Map{"message": message})
 	})
 
 	// Preview a dynamic job by ID
@@ -868,4 +876,14 @@ func validateFilterBounds(minYear, maxYear, minRuntime, maxRuntime int, minRatin
 		return fmt.Errorf("minimum runtime cannot exceed maximum runtime")
 	}
 	return nil
+}
+
+// jsonHasField reports whether body is a JSON object with the named field.
+func jsonHasField(body []byte, name string) bool {
+	var fields map[string]json.RawMessage
+	if json.Unmarshal(body, &fields) != nil {
+		return false
+	}
+	_, ok := fields[name]
+	return ok
 }

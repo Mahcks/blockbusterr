@@ -41,7 +41,11 @@
     </div>
 
     <div>
+      {{if contains $log.Message "[DRY RUN]"}}
+      <span class="activity-status activity-status-simulated" title="Dry run: nothing was sent"><i class="activity-status-dot" aria-hidden="true"></i>{{if eq $log.Status "added"}}would add{{else}}would request{{end}}</span>
+      {{else}}
       <span class="activity-status activity-status-{{$log.Status}}"><i class="activity-status-dot" aria-hidden="true"></i>{{$log.Status}}</span>
+      {{end}}
     </div>
 
     <div class="text-sm tabular-nums text-slate-300">
@@ -60,7 +64,7 @@
       {{if $log.TMDBID}}<a href="https://www.themoviedb.org/{{if eq $log.MediaType "movie"}}movie{{else}}tv{{end}}/{{$log.TMDBID}}" target="_blank" rel="noopener" title="Open in TMDB" aria-label="Open {{$log.Title}} in TMDB"><i data-lucide="external-link" class="h-4 w-4"></i></a>{{end}}
       {{if $log.TVDBID}}<a href="https://www.thetvdb.com/dereferrer/series/{{$log.TVDBID}}" target="_blank" rel="noopener" title="Open in TVDB" aria-label="Open {{$log.Title}} in TVDB"><i data-lucide="external-link" class="h-4 w-4"></i></a>{{end}}
       {{if eq $log.Status "rejected"}}
-      <button type="button" hx-post="/v1/activity/{{$log.ID}}/add-anyway" hx-swap="none" hx-confirm="Add '{{$log.Title}}' and bypass its filters?" class="add-anyway-btn" title="Add anyway">Add</button>
+      <button type="button" hx-post="/v1/activity/{{$log.ID}}/add-anyway" hx-swap="none" hx-confirm="{{if or $.DryRun (and $.DryRunJobs (index $.DryRunJobs $log.JobID))}}Dry run is on, but Add anyway really sends '{{$log.Title}}'. Add it and bypass its filters?{{else}}Add '{{$log.Title}}' and bypass its filters?{{end}}" class="add-anyway-btn" title="Add anyway">Add</button>
       {{end}}
       {{if or (eq $log.Status "added") (eq $log.Status "requested") (eq $log.Status "rejected")}}
       <button type="button" hx-post="/v1/activity/{{$log.ID}}/block" hx-swap="none" hx-confirm="Block '{{$log.Title}}' from future discovery?" class="block-btn" title="Block title">Block</button>

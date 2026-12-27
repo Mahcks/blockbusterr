@@ -293,7 +293,7 @@ func (s *Scheduler) executeAllJobs() {
 	cfg := s.getConfig()
 	dryRun := jobs.DryRunEnabled(s.version)
 
-	if dryRun {
+	if jobs.AllJobsDryRun(s.version, cfg) {
 		log.Info("Executing initial jobs in DRY RUN mode (no content will be added)")
 	} else {
 		log.Info("Executing initial jobs")

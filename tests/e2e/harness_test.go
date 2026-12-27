@@ -531,6 +531,7 @@ type job struct {
 	RepeatPolicy    string `json:"repeat_policy,omitempty"`
 	RuleSetID       string `json:"rule_set_id,omitempty"`
 	SeriesType      string `json:"series_type,omitempty"`
+	DryRun          bool   `json:"dry_run,omitempty"`
 }
 
 // createRuleSet saves a rule set for media ("movie" or "show") and removes it

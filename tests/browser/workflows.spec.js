@@ -240,3 +240,33 @@ test('a failed version lookup keeps the last known version', async ({ page }) =>
   await page.goto('/jobs');
   await expect(page.locator('footer [data-latest-version]')).toHaveText('v1.2.3');
 });
+
+test('dry run is shown on every page and new jobs start in it', async ({ page, request }) => {
+  // The browser tests run a development build, so dry run is locked on.
+  for (const path of ['/jobs', '/activity', '/filters', '/config']) {
+    await page.goto(path);
+    await expect(page.locator('[data-dry-run-notice]')).toContainText('Dry run is on for every job');
+  }
+  await expect(page.locator('#jobs-dry-run')).toBeChecked();
+  await expect(page.locator('#jobs-dry-run')).toBeDisabled();
+
+  await page.goto('/jobs');
+  await page.getByRole('button', { name: 'New job' }).click();
+  await page.locator('[data-action="show-custom-job"]').click();
+  await expect(page.locator('#custom-dry-run')).toBeVisible();
+  await expect(page.locator('#custom-dry-run')).toBeChecked();
+
+  const trial = { id: 'browser-dry-run', name: 'Browser Dry Run', type: 'trending', source: 'tmdb', media: 'movie', limit: 20, enabled: true, rule_set_id: 'default-movies', dry_run: true };
+  expect((await request.post('/v1/jobs', { data: trial })).ok()).toBeTruthy();
+  try {
+    await page.goto('/jobs');
+    const row = page.locator('.job-row').filter({ hasText: trial.name });
+    await expect(row).toContainText('Dry run');
+    await row.getByText(trial.name, { exact: true }).click();
+    await expect(page.locator('#modal-dry-run')).toBeVisible();
+    await expect(page.locator('#modal-dry-run')).toBeChecked();
+    await expect(page.locator('#modal-run-button')).toHaveText('Dry Run');
+  } finally {
+    await request.delete(`/v1/jobs/${trial.id}`);
+  }
+});

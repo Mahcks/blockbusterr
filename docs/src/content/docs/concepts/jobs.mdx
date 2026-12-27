@@ -124,7 +124,7 @@ A cap is a maximum, not a target or a promise to fill it. Existing titles, rules
 
 A normal single-job preview is useful for tuning rules, but it is **not an exact delivery forecast**: live delivery caps, rolling budgets, and other execution checks can reduce the actual additions. Source results and destination state may also change between preview and execution.
 
-Dry-run is installation-wide execution simulation, enabled by `BLOCKBUSTERR_DRY_RUN=true`; development builds also use it. It can produce execution records while skipping actual delivery. Preview needs no environment change and is usually enough for adjusting an existing disabled job. For custom job creation, use the dry-run setup described above.
+Dry run is execution simulation. From v2.1.0 each job has its own **Dry run** switch, which new custom jobs and recipe jobs start with on, and **Settings → Automation** has **Dry run for every job**; see [Dry run and Preview](/getting-started/configuration/#dry-run-and-preview). `BLOCKBUSTERR_DRY_RUN=true` still forces it for the whole installation, and development builds also use it. It can produce execution records while skipping actual delivery. Preview needs no environment change and is usually enough for adjusting an existing disabled job. For custom job creation, use the dry-run setup described above.
 
 In a job's **Delivery & schedule**, leave **Custom Sync Interval** empty to inherit the default from Settings, or enter:
 
