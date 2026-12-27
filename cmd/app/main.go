@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strings"
 	"sync"
 	"syscall"
@@ -70,6 +71,10 @@ func main() {
 	if err != nil {
 		slog.Error("failed to initialize database", "error", err)
 		os.Exit(1)
+	}
+	if err := db.QuickCheck(); err != nil {
+		slog.Error("database file is damaged; Job Runs and delivery history may not be saved. Stop blockbusterr, then restore blockbusterr.db from your own backup or move it aside to start with empty history (jobs and settings live in the config file)",
+			"path", filepath.Join(dataDir, "blockbusterr.db"), "error", err)
 	}
 
 	baseCtx, cancel := context.WithCancel(context.Background())

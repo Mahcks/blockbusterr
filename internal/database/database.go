@@ -149,6 +149,19 @@ func New(dataDir string) (*Database, error) {
 	return database, nil
 }
 
+// QuickCheck runs SQLite's quick_check and returns an error describing the
+// first problem it finds, or nil when the file is intact.
+func (d *Database) QuickCheck() error {
+	var result string
+	if err := d.db.QueryRow(`PRAGMA quick_check(1)`).Scan(&result); err != nil {
+		return err
+	}
+	if result != "ok" {
+		return errors.New(result)
+	}
+	return nil
+}
+
 // No execution survives reopening this single-process database. Preserve
 // delivery history and uncertain cycle accounting; never retry automatically.
 func (d *Database) recoverInterruptedRuns() error {

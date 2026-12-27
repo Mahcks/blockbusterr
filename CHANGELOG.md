@@ -16,6 +16,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 - Testing the Jellyseerr / Seerr connection reports an unreachable or failing server as 502, like Radarr and Sonarr, instead of 500.
 - The Trakt trending, popular and search API endpoints reject a `limit` that is not 1 to 1000. A negative limit crashed the request.
 - Job names are limited to 200 characters when a job is created or edited. Restoring a backup still accepts longer names.
+- A damaged database file is now reported at startup with a clear error that says what to do. Before, blockbusterr started silently and Job Runs could quietly fail to save.
 
 ### Security
 
