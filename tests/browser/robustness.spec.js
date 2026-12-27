@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 const seed = Number(process.env.ROBUSTNESS_SEED || 20260913);
 const steps = Number(process.env.ROBUSTNESS_STEPS || 12);
