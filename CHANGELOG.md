@@ -6,6 +6,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ### Fixed
 
+- A job's schedule must now be at least 1 minute. A duration such as `1s` or `1ns` was accepted and ran the job back to back: about 15 runs a second, each calling TMDB and Radarr, Sonarr or Seerr. This applies to schedules entered now, including ranked selection. A shorter schedule saved by an earlier version, or in a backup being restored, is still accepted and runs every minute, with a warning in the log, so no job stops.
 - The Activity outcomes chart counts each entry on the day it happened in Blockbusterr's time zone. With `TZ` set, entries were counted on the day in UTC: west of UTC, an evening's activity appeared on the next day's bar and was missing from today's.
 - "Last 24 Hours" on the Activity page covers exactly the last 24 hours. With `TZ` set it covered from 18 to 30 hours, depending on the time zone.
 - The "Latest" version in the footer is checked with GitHub at most every 6 hours instead of on every page load. GitHub allows 60 checks an hour per address, so browsing a lot showed "unavailable" and logged an error. If GitHub cannot be reached, the last known version is shown.

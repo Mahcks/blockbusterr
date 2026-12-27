@@ -216,10 +216,14 @@ func (s *Scheduler) startJobScheduler(jc jobConfig) {
 		defer s.wg.Done()
 		defer s.clearJobSchedule(jc.id, generation)
 
-		duration, cronSchedule, err := config.ParseSyncInterval(jc.syncInterval)
+		duration, cronSchedule, raised, err := config.ParseSavedSyncInterval(jc.syncInterval)
 		if err != nil {
 			log.Errorf("Job %s has an invalid interval: %v", jc.id, err)
 			return
+		}
+		if raised {
+			log.Warnf("Job '%s' is set to run every %s; running it every %s instead. Change its schedule to %s or longer.",
+				formatJobLabel(jc.name, jc.id), jc.syncInterval, config.MinSyncInterval, config.MinSyncInterval)
 		}
 
 		// Log job startup
@@ -371,7 +375,7 @@ func getJobMode(jobMode, defaultMode string) string {
 }
 
 func runsAtStartup(interval string) bool {
-	_, cronSchedule, err := config.ParseSyncInterval(interval)
+	_, cronSchedule, _, err := config.ParseSavedSyncInterval(interval)
 	return err == nil && cronSchedule == nil
 }
 

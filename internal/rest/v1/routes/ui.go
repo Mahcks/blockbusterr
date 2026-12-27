@@ -246,8 +246,8 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 			if selectionInterval == "" {
 				selectionInterval = "24h"
 			}
-			if duration, err := time.ParseDuration(selectionInterval); err != nil || duration <= 0 {
-				fieldErrors = append(fieldErrors, "Ranked selection interval must be a positive duration")
+			if duration, err := time.ParseDuration(selectionInterval); err != nil || duration < config.MinSyncInterval {
+				fieldErrors = append(fieldErrors, fmt.Sprintf("Ranked selection interval must be a duration of at least %s", config.MinSyncInterval))
 			}
 			selectionMovieLimit := parseNonNegativeInt("Ranked movie limit", "jobs.selection.movie_limit", cfg.Jobs.Selection.MovieLimit)
 			selectionShowLimit := parseNonNegativeInt("Ranked show limit", "jobs.selection.show_limit", cfg.Jobs.Selection.ShowLimit)
@@ -336,7 +336,7 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 				}
 			}
 
-			if err := validateAutomationInterval("default job", c.FormValue("jobs.sync_interval")); err != nil {
+			if err := validateNewAutomationInterval("default job", c.FormValue("jobs.sync_interval")); err != nil {
 				fieldErrors = append(fieldErrors, err.Error())
 			}
 			if len(fieldErrors) > 0 {
@@ -780,6 +780,9 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 
 			if cfg.ConfigFilePath == "" {
 				cfg.ConfigFilePath = determineConfigPath()
+			}
+			if intervalErr = validateNewAutomationInterval("default job", c.FormValue("jobs.sync_interval")); intervalErr != nil {
+				return intervalErr
 			}
 			if intervalErr = validateAutomationInterval("default job", cfg.Jobs.SyncInterval); intervalErr != nil {
 				return intervalErr
