@@ -132,7 +132,7 @@ Jobs created in the UI are stored under `jobs.list`.
 
 The global `jobs.sync_interval` and `jobs.mode` values are defaults. Job-level values override them. A job's `rule_set_id` selects its entire rule set; it does not add another layer on top of Default Movies or Default Shows.
 
-A duration such as `6h` runs on startup and repeats at that interval. A five-field cron expression, such as `0 3 * * *`, waits for its next scheduled occurrence. Check your deployment's timezone before relying on a wall-clock schedule. An enabled duration job can run again when you restart Blockbusterr; repeat checks and global caps still apply.
+A duration such as `6h` runs on startup and repeats at that interval. A five-field cron expression, such as `0 3 * * *`, waits for its next scheduled occurrence. Check your deployment's timezone before relying on a wall-clock schedule. An enabled duration job can run again when you restart Blockbusterr; repeat checks and global caps still apply. From v2.1.0, a duration must be at least `1m`; a shorter one saved by an earlier version runs every minute, with a warning in the log.
 
 List jobs also store a `list` locator with provider identifiers. Recommendations use `recommendation_seeds` and/or `recommendation_list`. Use the Jobs editor to construct these rather than putting a full URL into an identifier field. [Jobs](/concepts/jobs/) explains each discovery type.
 
