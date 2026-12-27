@@ -1262,7 +1262,6 @@ htmx.on('htmx:afterSwap', function(evt) {
 // Ensure action buttons update visible data immediately after success.
 document.body.addEventListener('htmx:afterRequest', function(evt) {
   const detail = evt.detail || {};
-  if (!detail.successful) return;
   const trigger = detail.elt || (detail.requestConfig && detail.requestConfig.elt) || evt.target;
   if (!trigger || !trigger.closest) return;
 
@@ -1270,6 +1269,15 @@ document.body.addEventListener('htmx:afterRequest', function(evt) {
   const isBlock = !!trigger.closest('.block-btn');
   if (!isAddAnyway && !isBlock) return;
 
+  // Say what happened: these buttons swap nothing, so a failure was silent.
+  let body = {};
+  try { body = JSON.parse(detail.xhr?.responseText || '{}'); } catch { body = {}; }
+  if (!detail.successful) {
+    const fallback = isAddAnyway ? 'Could not add this title.' : 'Could not block this title.';
+    window.showNotification?.(body.error || fallback, 'error');
+    return;
+  }
+  if (body.message) window.showNotification?.(body.message, 'success');
   refreshActivityData();
 });
 

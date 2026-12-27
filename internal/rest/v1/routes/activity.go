@@ -2,6 +2,7 @@ package routes
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strconv"
@@ -449,13 +450,21 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 		// Call the manual add logic
 		err = addMediaManually(c.Context(), gctx, log)
 		if err != nil {
-			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
+			status := integrationErrorStatus(err)
+			if errors.Is(err, errNotAddable) {
+				status = fiber.StatusBadRequest
+			}
+			return c.Status(status).JSON(fiber.Map{
 				"error": fmt.Sprintf("Failed to add media: %v", err),
 			})
 		}
 
 		// Update the activity log status
-		err = db.UpdateActivityLogStatus(id, string(enums.ActivityStatusAdded), "Manually added by user")
+		status, note := enums.ActivityStatusAdded, "Manually added by user"
+		if mode := gctx.Config().Jobs.Mode; mode == "jellyseerr" || mode == "" {
+			status, note = enums.ActivityStatusRequested, "Manually requested by user"
+		}
+		err = db.UpdateActivityLogStatus(id, string(status), note)
 		if err != nil {
 			return c.Status(fiber.StatusInternalServerError).JSON(fiber.Map{
 				"error": "Failed to update activity log",
@@ -647,13 +656,18 @@ func RegisterActivityRoutes(router fiber.Router, gctx global.Context) {
 }
 
 // addMediaManually handles adding media manually via Jellyseerr or direct *arr integration
+// errNotAddable marks an Activity Entry that lacks what adding it needs.
+var errNotAddable = errors.New("cannot add this entry")
+
 func addMediaManually(ctx context.Context, gctx global.Context, activityLog *database.ActivityLog) error {
 	cfg := gctx.Config()
 	mode := cfg.Jobs.Mode
 
 	// Determine which integration to use based on mode
 	if mode == "jellyseerr" || mode == "" {
-		// Use Jellyseerr
+		if cfg.Jellyseerr.URL == "" {
+			return fmt.Errorf("the Jellyseerr / Seerr URL is %w", integrations.ErrNotConfigured)
+		}
 		jellyseerrClient := integrations.NewJellyseerr(integrations.JellyseerrConfig{
 			URL:             cfg.Jellyseerr.URL,
 			APIKey:          cfg.Jellyseerr.APIKey,
@@ -665,7 +679,7 @@ func addMediaManually(ctx context.Context, gctx global.Context, activityLog *dat
 		switch activityLog.MediaType {
 		case string(enums.MediaTypeMovie):
 			if activityLog.TMDBID == 0 {
-				return fmt.Errorf("no TMDB ID available for movie")
+				return fmt.Errorf("%w: no TMDB ID available for movie", errNotAddable)
 			}
 			_, err := jellyseerrClient.RequestMovie(activityLog.TMDBID)
 			if err != nil {
@@ -674,7 +688,7 @@ func addMediaManually(ctx context.Context, gctx global.Context, activityLog *dat
 			log.Infof("Manually requested movie '%s' via Jellyseerr (TMDB ID: %d)", activityLog.Title, activityLog.TMDBID)
 		case string(enums.MediaTypeShow):
 			if activityLog.TMDBID == 0 {
-				return fmt.Errorf("no TMDB ID available for show")
+				return fmt.Errorf("%w: no TMDB ID available for show", errNotAddable)
 			}
 			_, err := jellyseerrClient.RequestShow(activityLog.TMDBID)
 			if err != nil {
@@ -693,7 +707,7 @@ func addMediaManually(ctx context.Context, gctx global.Context, activityLog *dat
 			})
 
 			if activityLog.TMDBID == 0 {
-				return fmt.Errorf("no TMDB ID available for movie")
+				return fmt.Errorf("%w: no TMDB ID available for movie", errNotAddable)
 			}
 
 			// Look up the movie in Radarr to get full details
@@ -728,7 +742,7 @@ func addMediaManually(ctx context.Context, gctx global.Context, activityLog *dat
 			})
 
 			if activityLog.TVDBID == 0 {
-				return fmt.Errorf("no TVDB ID available for show")
+				return fmt.Errorf("%w: no TVDB ID available for show", errNotAddable)
 			}
 
 			// Look up the show in Sonarr to get full details

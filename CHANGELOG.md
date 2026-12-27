@@ -4,6 +4,15 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- **Add anyway** and **Block** in Activity now say whether they worked. A failure, such as Radarr being unreachable, showed nothing at all.
+- **Add anyway** in Jellyseerr / Seerr mode records the entry as Requested instead of Added.
+- **Add anyway** reports missing Radarr, Sonarr or Seerr settings, or a title without an ID, as 400 instead of 500, and failures from those services as 502.
+- Testing the Jellyseerr / Seerr connection reports an unreachable or failing server as 502, like Radarr and Sonarr, instead of 500.
+- The Trakt trending, popular and search API endpoints reject a `limit` that is not 1 to 1000. A negative limit crashed the request.
+- Job names are limited to 200 characters when a job is created or edited. Restoring a backup still accepts longer names.
+
 ## [2.1.0-rc.1] - 2026-12-26
 
 ### Added

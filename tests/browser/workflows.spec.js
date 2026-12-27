@@ -204,3 +204,20 @@ test('Steven Lu is offered for popular movie jobs only', async ({ page }) => {
   await expect(source.locator('option[value="stevenlu"]')).toHaveCount(0);
   expect(errors).toEqual([]);
 });
+
+test('Add anyway and Block say whether they worked', async ({ page }) => {
+  await page.route('**/v1/activity/9001/add-anyway', (route) => route.fulfill({ status: 502, json: { error: 'Failed to add media: Radarr request failed with status 401' } }));
+  await page.route('**/v1/activity/9002/block', (route) => route.fulfill({ json: { success: true, message: 'The Matrix has been blocked and will not be added in future runs' } }));
+  await page.goto('/activity');
+  await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.innerHTML = '<button type="button" class="add-anyway-btn" hx-post="/v1/activity/9001/add-anyway" hx-swap="none">Add anyway</button>'
+      + '<button type="button" class="block-btn" hx-post="/v1/activity/9002/block" hx-swap="none">Block</button>';
+    document.body.append(host);
+    window.htmx.process(host);
+  });
+  await page.getByRole('button', { name: 'Add anyway' }).click();
+  await expect(page.locator('#notification-container')).toContainText('Radarr request failed with status 401');
+  await page.getByRole('button', { name: 'Block', exact: true }).click();
+  await expect(page.locator('#notification-container')).toContainText('The Matrix has been blocked');
+});

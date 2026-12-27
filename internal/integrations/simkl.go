@@ -116,7 +116,7 @@ func (s *Simkl) trending(ctx context.Context, mediaType, timeframe string, limit
 	if err := json.NewDecoder(resp.Body).Decode(&items); err != nil {
 		return nil, fmt.Errorf("failed to parse Simkl response: %w", err)
 	}
-	if len(items) > limit {
+	if limit > 0 && len(items) > limit {
 		items = items[:limit]
 	}
 	return items, nil

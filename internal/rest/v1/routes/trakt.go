@@ -1,6 +1,7 @@
 package routes
 
 import (
+	"fmt"
 	"strconv"
 
 	"github.com/gofiber/fiber/v2"
@@ -46,7 +47,10 @@ func RegisterTraktRoutes(rg *RouteGroup, group fiber.Router) {
 
 // GetTrendingMovies returns trending movies from Trakt
 func (rg *RouteGroup) GetTrendingMovies(c *fiber.Ctx) error {
-	limit, _ := strconv.Atoi(c.Query("limit", "10"))
+	limit, err := traktQueryLimit(c)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	cfg := rg.gctx.Config()
 	traktClient := integrations.NewTrakt(integrations.TraktConfig{
@@ -69,7 +73,10 @@ func (rg *RouteGroup) GetTrendingMovies(c *fiber.Ctx) error {
 
 // GetTrendingShows returns trending TV shows from Trakt
 func (rg *RouteGroup) GetTrendingShows(c *fiber.Ctx) error {
-	limit, _ := strconv.Atoi(c.Query("limit", "10"))
+	limit, err := traktQueryLimit(c)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	cfg := rg.gctx.Config()
 	traktClient := integrations.NewTrakt(integrations.TraktConfig{
@@ -92,7 +99,10 @@ func (rg *RouteGroup) GetTrendingShows(c *fiber.Ctx) error {
 
 // GetPopularMovies returns popular movies from Trakt
 func (rg *RouteGroup) GetPopularMovies(c *fiber.Ctx) error {
-	limit, _ := strconv.Atoi(c.Query("limit", "10"))
+	limit, err := traktQueryLimit(c)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	cfg := rg.gctx.Config()
 	traktClient := integrations.NewTrakt(integrations.TraktConfig{
@@ -115,7 +125,10 @@ func (rg *RouteGroup) GetPopularMovies(c *fiber.Ctx) error {
 
 // GetPopularShows returns popular TV shows from Trakt
 func (rg *RouteGroup) GetPopularShows(c *fiber.Ctx) error {
-	limit, _ := strconv.Atoi(c.Query("limit", "10"))
+	limit, err := traktQueryLimit(c)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	cfg := rg.gctx.Config()
 	traktClient := integrations.NewTrakt(integrations.TraktConfig{
@@ -146,7 +159,10 @@ func (rg *RouteGroup) SearchTrakt(c *fiber.Ctx) error {
 	}
 
 	searchType := c.Query("type", "movie")
-	limit, _ := strconv.Atoi(c.Query("limit", "10"))
+	limit, err := traktQueryLimit(c)
+	if err != nil {
+		return c.Status(fiber.StatusBadRequest).JSON(fiber.Map{"error": err.Error()})
+	}
 
 	cfg := rg.gctx.Config()
 	traktClient := integrations.NewTrakt(integrations.TraktConfig{
@@ -319,4 +335,16 @@ func (rg *RouteGroup) GetNetworks(c *fiber.Ctx) error {
 		"networks": networks,
 		"count":    len(networks),
 	})
+}
+
+// maxTraktQueryLimit matches the largest limit a Trakt job accepts.
+const maxTraktQueryLimit = 1000
+
+// traktQueryLimit reads ?limit=, which defaults to 10 and must be 1 to 1000.
+func traktQueryLimit(c *fiber.Ctx) (int, error) {
+	limit, err := strconv.Atoi(c.Query("limit", "10"))
+	if err != nil || limit < 1 || limit > maxTraktQueryLimit {
+		return 0, fmt.Errorf("limit must be a whole number from 1 to %d", maxTraktQueryLimit)
+	}
+	return limit, nil
 }
