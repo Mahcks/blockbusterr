@@ -4,6 +4,10 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- Test connection for Radarr and Sonarr now fails when the address belongs to the other app, for example Sonarr's URL in the Radarr settings. Before, it said the connection was successful and offered the other app's quality profiles and root folders, so every add failed later. A rejected API key now says so instead of only giving the status code.
+
 ## [2.1.0-rc.1] - 2026-12-26
 
 ### Added

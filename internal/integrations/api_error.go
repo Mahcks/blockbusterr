@@ -8,12 +8,40 @@ import (
 	"io"
 	"log/slog"
 	"net/http"
+	"strings"
 )
 
 const upstreamErrorBodyLimit = 4 << 10
 
 // ErrNotConfigured reports that a service is missing the settings it needs.
 var ErrNotConfigured = errors.New("not configured")
+
+// ErrWrongApp reports that a server answered, but not as the app it was
+// configured as, such as Sonarr's address in the Radarr settings.
+var ErrWrongApp = errors.New("wrong app")
+
+// wrongAppError is an ErrWrongApp whose message says what answered instead.
+type wrongAppError string
+
+func (err wrongAppError) Error() string { return string(err) }
+
+func (err wrongAppError) Is(target error) bool { return target == ErrWrongApp }
+
+// checkAppName confirms a /system/status answer came from the expected app.
+// Radarr and Sonarr always report appName; an answer with neither an app name
+// nor a version is not from either.
+func checkAppName(want, appName, version string) error {
+	if appName == "" && version == "" {
+		return wrongAppError(fmt.Sprintf("this address did not answer like %s; check the %s URL", want, want))
+	}
+	if appName != "" && !strings.EqualFold(appName, want) {
+		if len(appName) > 40 {
+			appName = appName[:40]
+		}
+		return wrongAppError(fmt.Sprintf("this address is %q, not %s; check the %s URL", appName, want, want))
+	}
+	return nil
+}
 
 type APIError struct {
 	Provider   string
@@ -22,6 +50,9 @@ type APIError struct {
 }
 
 func (err *APIError) Error() string {
+	if err.StatusCode == http.StatusUnauthorized || err.StatusCode == http.StatusForbidden {
+		return fmt.Sprintf("%s rejected the API key (status %d)", err.Provider, err.StatusCode)
+	}
 	return fmt.Sprintf("%s request failed with status %d", err.Provider, err.StatusCode)
 }
 

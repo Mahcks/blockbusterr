@@ -153,6 +153,9 @@ func (s *Sonarr) GetSystemStatus(ctx context.Context) (*SonarrSystemStatus, erro
 	if err := json.NewDecoder(resp.Body).Decode(&status); err != nil {
 		return nil, fmt.Errorf("failed to decode response: %w", err)
 	}
+	if err := checkAppName("Sonarr", status.AppName, status.Version); err != nil {
+		return nil, err
+	}
 
 	return &status, nil
 }
