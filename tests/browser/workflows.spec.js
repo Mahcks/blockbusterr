@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from './fixtures.js';
 
 const jobs = [
   { id: 'browser-one', name: 'Browser One', type: 'trending', source: 'tmdb', media: 'movie', limit: 20, enabled: true, rule_set_id: 'default-movies' },
@@ -203,4 +203,40 @@ test('Steven Lu is offered for popular movie jobs only', async ({ page }) => {
   await page.locator('#custom-type').selectOption('trending');
   await expect(source.locator('option[value="stevenlu"]')).toHaveCount(0);
   expect(errors).toEqual([]);
+});
+
+test('Add anyway and Block say whether they worked', async ({ page }) => {
+  await page.route('**/v1/activity/9001/add-anyway', (route) => route.fulfill({ status: 502, json: { error: 'Failed to add media: Radarr request failed with status 401' } }));
+  await page.route('**/v1/activity/9002/block', (route) => route.fulfill({ json: { success: true, message: 'The Matrix has been blocked and will not be added in future runs' } }));
+  await page.goto('/activity');
+  await page.evaluate(() => {
+    const host = document.createElement('div');
+    host.innerHTML = '<button type="button" class="add-anyway-btn" hx-post="/v1/activity/9001/add-anyway" hx-swap="none">Add anyway</button>'
+      + '<button type="button" class="block-btn" hx-post="/v1/activity/9002/block" hx-swap="none">Block</button>';
+    document.body.append(host);
+    window.htmx.process(host);
+  });
+  await page.getByRole('button', { name: 'Add anyway' }).click();
+  await expect(page.locator('#notification-container')).toContainText('Radarr request failed with status 401');
+  await page.getByRole('button', { name: 'Block', exact: true }).click();
+  await expect(page.locator('#notification-container')).toContainText('The Matrix has been blocked');
+});
+
+test('the latest version is looked up once and remembered across pages', async ({ page, githubReleases }) => {
+  const errors = [];
+  page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
+  await page.goto('/jobs');
+  await expect(page.locator('footer [data-latest-version]')).toHaveText('v9.9.9');
+  await page.goto('/activity');
+  await expect(page.locator('footer [data-latest-version]')).toHaveText('v9.9.9');
+  expect(githubReleases).toHaveLength(1);
+  expect(errors).toEqual([]);
+});
+
+test('a failed version lookup keeps the last known version', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('blockbusterr:latestRelease',
+    JSON.stringify({ tag_name: 'v1.2.3', checkedAt: Date.now() - 7 * 60 * 60 * 1000 })));
+  await page.route('https://api.github.com/**', (route) => route.fulfill({ status: 403, json: { message: 'API rate limit exceeded' } }));
+  await page.goto('/jobs');
+  await expect(page.locator('footer [data-latest-version]')).toHaveText('v1.2.3');
 });

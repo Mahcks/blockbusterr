@@ -255,7 +255,7 @@ func (t *Trakt) GetTrendingMovies(ctx context.Context, limit int) ([]TrendingMov
 	}
 
 	// Trim to exact limit if we got more
-	if len(allMovies) > limit {
+	if limit > 0 && len(allMovies) > limit {
 		allMovies = allMovies[:limit]
 	}
 
@@ -280,7 +280,7 @@ func (t *Trakt) GetTrendingShows(ctx context.Context, limit int) ([]TrendingShow
 		allShows = append(allShows, shows...)
 	}
 
-	if len(allShows) > limit {
+	if limit > 0 && len(allShows) > limit {
 		allShows = allShows[:limit]
 	}
 
@@ -305,7 +305,7 @@ func (t *Trakt) GetPopularMovies(ctx context.Context, limit int) ([]Movie, error
 		allMovies = append(allMovies, movies...)
 	}
 
-	if len(allMovies) > limit {
+	if limit > 0 && len(allMovies) > limit {
 		allMovies = allMovies[:limit]
 	}
 
@@ -330,7 +330,7 @@ func (t *Trakt) GetPopularShows(ctx context.Context, limit int) ([]Show, error) 
 		allShows = append(allShows, shows...)
 	}
 
-	if len(allShows) > limit {
+	if limit > 0 && len(allShows) > limit {
 		allShows = allShows[:limit]
 	}
 
@@ -407,7 +407,7 @@ func (t *Trakt) GetFavoritedMovies(ctx context.Context, period string, limit int
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -432,7 +432,7 @@ func (t *Trakt) GetPlayedMovies(ctx context.Context, period string, limit int) (
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -457,7 +457,7 @@ func (t *Trakt) GetWatchedMovies(ctx context.Context, period string, limit int) 
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -482,7 +482,7 @@ func (t *Trakt) GetCollectedMovies(ctx context.Context, period string, limit int
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -507,7 +507,7 @@ func (t *Trakt) GetAnticipatedMovies(ctx context.Context, limit int) ([]Anticipa
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -532,7 +532,7 @@ func (t *Trakt) GetFavoritedShows(ctx context.Context, period string, limit int)
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -557,7 +557,7 @@ func (t *Trakt) GetPlayedShows(ctx context.Context, period string, limit int) ([
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -582,7 +582,7 @@ func (t *Trakt) GetWatchedShows(ctx context.Context, period string, limit int) (
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -607,7 +607,7 @@ func (t *Trakt) GetCollectedShows(ctx context.Context, period string, limit int)
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 
@@ -632,7 +632,7 @@ func (t *Trakt) GetAnticipatedShows(ctx context.Context, limit int) ([]Anticipat
 		allResults = append(allResults, results...)
 	}
 
-	if len(allResults) > limit {
+	if limit > 0 && len(allResults) > limit {
 		allResults = allResults[:limit]
 	}
 

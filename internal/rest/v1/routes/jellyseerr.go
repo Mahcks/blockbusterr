@@ -22,7 +22,7 @@ func (rg *RouteGroup) RegisterJellyseerrRoutes(group fiber.Router) {
 		// Test connection by getting status
 		status, err := jellyseerrClient.GetStatus()
 		if err != nil {
-			return c.Status(500).JSON(fiber.Map{
+			return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 				"connected": false,
 				"error":     err.Error(),
 			})
@@ -30,7 +30,7 @@ func (rg *RouteGroup) RegisterJellyseerrRoutes(group fiber.Router) {
 
 		// /status is public, so check the key separately.
 		if err := jellyseerrClient.VerifyAPIKey(); err != nil {
-			return c.Status(500).JSON(fiber.Map{
+			return c.Status(integrationErrorStatus(err)).JSON(fiber.Map{
 				"connected": false,
 				"error":     err.Error(),
 			})

@@ -75,6 +75,19 @@ func TestConfigMutationsPreserveInterveningTokenRefresh(t *testing.T) {
 	}
 }
 
+func TestSettingsRejectSchedulesUnderAMinute(t *testing.T) {
+	for _, interval := range []string{"1ns", "30s", "59s"} {
+		app, cfg := newConfigSaveTestApp(t)
+		rec, _ := postConfigSave(t, app, map[string]string{"jobs.sync_interval": interval})
+		if rec.Code != fiber.StatusBadRequest || cfg.Jobs.SyncInterval != "1h" {
+			t.Fatalf("interval=%q status=%d saved=%q", interval, rec.Code, cfg.Jobs.SyncInterval)
+		}
+		if err := validateNewAutomationInterval("job", interval); err == nil {
+			t.Fatalf("new job schedule accepted %q", interval)
+		}
+	}
+}
+
 func TestSettingsRejectUnsafeSchedules(t *testing.T) {
 	for _, interval := range []string{"-1s", "0s", "0 0 31 2 *"} {
 		app, cfg := newConfigSaveTestApp(t)

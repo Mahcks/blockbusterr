@@ -157,6 +157,37 @@
     window.lucide.createIcons();
   };
 
+  // The latest-release check asks GitHub, which allows 60 requests an hour per
+  // address. Remember the answer so page loads do not each ask again.
+  const releaseCacheKey = 'blockbusterr:latestRelease';
+  const releaseCacheMs = 6 * 60 * 60 * 1000;
+  const releaseRetryMs = 60 * 60 * 1000;
+
+  function loadLatestRelease() {
+    let cached = null;
+    try { cached = JSON.parse(localStorage.getItem(releaseCacheKey)); } catch { cached = null; }
+    const age = cached ? Date.now() - cached.checkedAt : Infinity;
+    if (cached && age < (cached.failed ? releaseRetryMs : releaseCacheMs)) {
+      return cached.tag_name ? Promise.resolve(cached) : Promise.reject(new Error('release lookup failed'));
+    }
+    const remember = (entry) => {
+      try { localStorage.setItem(releaseCacheKey, JSON.stringify({ ...entry, checkedAt: Date.now() })); } catch { /* storage full or disabled */ }
+      return entry;
+    };
+    return fetch('https://api.github.com/repos/mahcks/blockbusterr/releases/latest')
+      .then((response) => {
+        if (!response.ok) throw new Error('release lookup failed');
+        return response.json();
+      })
+      .then((release) => remember({ tag_name: release.tag_name, html_url: release.html_url }))
+      .catch((error) => {
+        // Keep showing the last known version while GitHub cannot be reached.
+        remember({ tag_name: cached?.tag_name, html_url: cached?.html_url, failed: true });
+        if (cached?.tag_name) return cached;
+        throw error;
+      });
+  }
+
   function initialize(root) {
     window.renderLucideIcons(root);
 
@@ -167,11 +198,7 @@
 
     const versionLinks = [...root.querySelectorAll('[data-latest-version]')];
     if (versionLinks.length) {
-      latestRelease ||= fetch('https://api.github.com/repos/mahcks/blockbusterr/releases/latest')
-        .then((response) => {
-          if (!response.ok) throw new Error('release lookup failed');
-          return response.json();
-        });
+      latestRelease ||= loadLatestRelease();
       latestRelease
         .then((release) => versionLinks.forEach((link) => {
           link.textContent = release.tag_name || 'unavailable';
