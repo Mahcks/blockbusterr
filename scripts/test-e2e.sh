@@ -42,6 +42,17 @@ if [ -z "${E2E_BLOCKBUSTERR_IMAGE:-}" ]; then
   docker build -q -t blockbusterr:e2e --build-arg VERSION=v0.0.0-e2e --build-arg COMMIT=e2e "$root" >/dev/null
 fi
 
+# Registries sometimes reset or rate-limit a pull; try three times before failing.
+pull_services="radarr sonarr jellyfin seerr"
+if [ -n "${E2E_BLOCKBUSTERR_IMAGE:-}" ]; then pull_services="$pull_services blockbusterr"; fi
+for attempt in 1 2 3; do
+  # shellcheck disable=SC2086 # one word per service
+  if dc pull --quiet $pull_services; then break; fi
+  if [ "$attempt" = 3 ]; then echo "Pulling the service images failed three times" >&2; exit 1; fi
+  echo "Pulling the service images failed; retrying in $((attempt * 15))s" >&2
+  sleep $((attempt * 15))
+done
+
 dc up -d --build --quiet-pull >/dev/null
 
 address() { echo "http://$(dc port "$1" "$2")"; }

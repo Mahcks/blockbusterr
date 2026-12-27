@@ -26,6 +26,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Validation
 
 - Browser tests answer GitHub's release check themselves, so they no longer fail when GitHub rate-limits the CI runner.
+- The end-to-end tests retry pulling the Radarr, Sonarr, Jellyfin and Seerr images up to three times, so a registry reset or rate limit no longer fails CI.
 
 ## [2.1.0-rc.1] - 2026-12-26
 
