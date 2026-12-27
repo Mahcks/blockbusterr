@@ -4,6 +4,8 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+## [2.1.0-rc.2] - 2026-12-27
+
 ### Fixed
 
 - A job's schedule must now be at least 1 minute. A duration such as `1s` or `1ns` was accepted and ran the job back to back: about 15 runs a second, each calling TMDB and Radarr, Sonarr or Seerr. This applies to schedules entered now, including ranked selection. A shorter schedule saved by an earlier version, or in a backup being restored, is still accepted and runs every minute, with a warning in the log, so no job stops.
