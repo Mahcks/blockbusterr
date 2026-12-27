@@ -20,7 +20,7 @@ func TestQuickCheckReportsADamagedFile(t *testing.T) {
 		t.Fatalf("new database should pass quick_check: %v", err)
 	}
 	title := strings.Repeat("x", 500)
-	for i := 0; i < 400; i++ {
+	for range 400 {
 		if err := db.LogActivity(ActivityLog{Timestamp: time.Now(), JobType: "test", MediaType: "movie", Title: title, Status: string(enums.ActivityStatusSkipped)}); err != nil {
 			t.Fatal(err)
 		}
