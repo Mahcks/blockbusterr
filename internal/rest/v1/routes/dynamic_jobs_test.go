@@ -62,6 +62,8 @@ func TestValidateDynamicJobSources(t *testing.T) {
 		{name: "Steven Lu popular movies", job: config.DynamicJob{Name: "Steven Lu", Type: "popular", Source: "stevenlu", MediaType: "movie", Limit: 50}},
 		{name: "Steven Lu has no shows", job: config.DynamicJob{Name: "Steven Lu", Type: "popular", Source: "stevenlu", MediaType: "show", Limit: 50}, wantErr: true},
 		{name: "Steven Lu only for popular", job: config.DynamicJob{Name: "Steven Lu", Type: "trending", Source: "stevenlu", MediaType: "movie", Limit: 50}, wantErr: true},
+		{name: "TMDB anticipated movies", job: config.DynamicJob{Name: "Upcoming", Type: "anticipated", Source: "tmdb", MediaType: "movie", Limit: 50}},
+		{name: "TMDB anticipated shows unsupported", job: config.DynamicJob{Name: "Upcoming Shows", Type: "anticipated", Source: "tmdb", MediaType: "show", Limit: 50}, wantErr: true},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

@@ -2,6 +2,7 @@ package jobs
 
 import (
 	"encoding/json"
+	"slices"
 	"testing"
 	"time"
 
@@ -24,6 +25,18 @@ func TestGetAvailableJobTypesFiltersSources(t *testing.T) {
 	}
 	if list := definitions["list"]; len(list.Sources) != 0 || len(list.KnownSources) != 4 {
 		t.Fatalf("list availability = sources %v, known %v", list.Sources, list.KnownSources)
+	}
+
+	tmdbDefs := GetAvailableJobTypes([]string{"tmdb"}, nil)
+	anticipated := tmdbDefs["anticipated"]
+	if !slices.Equal(anticipated.Sources, []string{"tmdb"}) || !slices.Equal(anticipated.SourceMedia["tmdb"], []string{"movie"}) {
+		t.Fatalf("tmdb anticipated definition = %+v", anticipated)
+	}
+	if !SupportsSourceMedia("anticipated", "tmdb", "movie") || SupportsSourceMedia("anticipated", "tmdb", "show") {
+		t.Fatal("TMDB anticipated should support movies only")
+	}
+	if !SupportsSourceMedia("anticipated", "trakt", "show") {
+		t.Fatal("Trakt anticipated must still support shows")
 	}
 }
 

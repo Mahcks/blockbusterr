@@ -111,6 +111,14 @@ func wrapTrendingMovies(movies []integrations.Movie) []integrations.TrendingMovi
 	return result
 }
 
+func wrapAnticipatedMovies(movies []integrations.Movie) []integrations.AnticipatedMovie {
+	result := make([]integrations.AnticipatedMovie, len(movies))
+	for i, movie := range movies {
+		result[i] = integrations.AnticipatedMovie{Movie: movie}
+	}
+	return result
+}
+
 func wrapTrendingShows(shows []integrations.Show) []integrations.TrendingShow {
 	result := make([]integrations.TrendingShow, len(shows))
 	for i, show := range shows {
@@ -237,10 +245,15 @@ func (d *DiscoveryClient) GetWatchedShows(ctx context.Context, period string, li
 }
 
 func (d *DiscoveryClient) GetAnticipatedMovies(ctx context.Context, limit int) ([]integrations.AnticipatedMovie, error) {
-	if d.provider != enums.DiscoveryProviderTrakt {
+	switch d.provider {
+	case enums.DiscoveryProviderTrakt:
+		return d.trakt.GetAnticipatedMovies(ctx, limit)
+	case enums.DiscoveryProviderTMDB:
+		movies, err := d.tmdb.GetUpcomingMovies(ctx, limit)
+		return wrapAnticipatedMovies(movies), tolerateLookups(err, "movie")
+	default:
 		return nil, unsupported(d.provider, "anticipated movie")
 	}
-	return d.trakt.GetAnticipatedMovies(ctx, limit)
 }
 func (d *DiscoveryClient) GetCollectedMovies(ctx context.Context, period string, limit int) ([]integrations.CollectedMovie, error) {
 	if d.provider != enums.DiscoveryProviderTrakt {

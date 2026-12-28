@@ -279,3 +279,37 @@ func TestCertificationRetryOfAFailedTitleIsPartial(t *testing.T) {
 		t.Fatalf("no title with certifications = %v, want a full failure", err)
 	}
 }
+
+func TestTMDBGetUpcomingMovies(t *testing.T) {
+	client := NewTMDB(TMDBConfig{APIKey: "key"})
+	client.httpClient.Transport = roundTripFunc(func(request *http.Request) (*http.Response, error) {
+		switch request.URL.Path {
+		case "/3/movie/upcoming":
+			if request.URL.Query().Get("page") == "1" {
+				return jsonResponse(http.StatusOK, `{"page":1,"total_pages":2,"results":[{"id":10,"title":"Upcoming One","release_date":"2026-06-01","genre_ids":[878],"original_language":"en","vote_average":7.2,"vote_count":50}]}`), nil
+			}
+			return jsonResponse(http.StatusOK, `{"page":2,"total_pages":2,"results":[{"id":20,"title":"Upcoming Two","release_date":"2026-07-01","genre_ids":[28],"original_language":"en","vote_average":6.8,"vote_count":20},{"id":30,"title":"Upcoming Three"}]}`), nil
+		case "/3/movie/10":
+			return jsonResponse(http.StatusOK, `{"runtime":118,"origin_country":["US"],"imdb_id":"tt0000010"}`), nil
+		case "/3/movie/20":
+			return jsonResponse(http.StatusOK, `{"runtime":104,"origin_country":["GB"],"imdb_id":"tt0000020"}`), nil
+		default:
+			t.Fatalf("unexpected path: %s", request.URL.Path)
+			return nil, nil
+		}
+	})
+
+	movies, err := client.GetUpcomingMovies(t.Context(), 2)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(movies) != 2 {
+		t.Fatalf("len(movies) = %d, want 2", len(movies))
+	}
+	if movies[0].IDs.TMDB != 10 || movies[0].Title != "Upcoming One" || movies[0].Year != 2026 || movies[0].Runtime != 118 || movies[0].IDs.IMDB != "tt0000010" {
+		t.Fatalf("movies[0] = %+v", movies[0])
+	}
+	if movies[1].IDs.TMDB != 20 || movies[1].Title != "Upcoming Two" || movies[1].Country != "gb" {
+		t.Fatalf("movies[1] = %+v", movies[1])
+	}
+}

@@ -29,6 +29,7 @@ The API key field appears blank after saving because saved credentials are hidde
 | Trending | Titles receiving attention now | Box-office revenue or an IMDb popularity ranking |
 | Popular | A broader pool of popular titles | Every title in a genre or a complete catalog scan |
 | Smart Popular | Popular titles evaluated with an adaptive rating threshold | A critics-only score |
+| Anticipated | Upcoming movies from TMDB's upcoming feed | TV shows or a watchlist-ranked anticipation chart; upcoming movies often have few or no ratings |
 | List or Watchlist | An explicit collection you want to follow | Automatic access to a private list without authorization |
 | Recommendations | Suggestions from seed movies or shows you choose | Recursive discovery from every new suggestion |
 
@@ -69,7 +70,7 @@ Adding a TMDB key also enables poster lookup and specific metadata enrichment us
 
 | Problem | What to check |
 | --- | --- |
-| TMDB is absent from the source selector | Save the API key, then select a job type supported by TMDB. Box office and anticipated are Trakt-specific. |
+| TMDB is absent from the source selector | Save the API key, then select a job type supported by TMDB. Box office is Trakt-specific, and anticipated supports movies only on TMDB. |
 | Preview reports an authentication error | Use the API key, remove accidental whitespace, and confirm it is still valid in TMDB settings. |
 | Watchlist access fails | Complete account authorization; a saved API key alone is not a connected account. |
 | A show cannot be added to Sonarr | Check the preview's identity error. Direct Sonarr delivery requires a verified TVDB identity, and some titles cannot be mapped. |

@@ -145,7 +145,7 @@ func (s *server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	s.mu.Unlock()
 
 	switch {
-	case path(parts, "trending", "movie", "*"), path(parts, "movie", "popular"):
+	case path(parts, "trending", "movie", "*"), path(parts, "movie", "popular"), path(parts, "movie", "upcoming"):
 		writeList(w, pick(Movies, movies))
 	case path(parts, "trending", "tv", "*"), path(parts, "tv", "popular"):
 		writeList(w, pick(Shows, shows))

@@ -1,9 +1,13 @@
 package jobs
 
 import (
+	"io"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	"github.com/mahcks/blockbusterr/config"
+	"github.com/mahcks/blockbusterr/internal/integrations"
 )
 
 func TestNewDiscoveryClient(t *testing.T) {
@@ -70,10 +74,51 @@ func TestConfigForJobUsesAssignedRuleSet(t *testing.T) {
 }
 
 func TestSupportsSource(t *testing.T) {
-	if !SupportsSource("trending", "tmdb") || !SupportsSource("watched", "simkl") {
+	if !SupportsSource("trending", "tmdb") || !SupportsSource("watched", "simkl") || !SupportsSource("anticipated", "tmdb") {
 		t.Fatal("expected supported source")
 	}
 	if SupportsSource("collected", "tmdb") {
 		t.Fatal("TMDB must not support collected jobs")
+	}
+}
+
+func TestTMDBAnticipatedMovies(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/movie/upcoming":
+			_, _ = io.WriteString(w, `{"page":1,"total_pages":1,"results":[{"id":10,"title":"Upcoming Film","release_date":"2026-08-01","original_language":"en"},{"id":404,"title":"Missing Details"}]}`)
+		case "/movie/10":
+			_, _ = io.WriteString(w, `{"runtime":115,"origin_country":["US"],"imdb_id":"tt0000010"}`)
+		case "/movie/404":
+			w.WriteHeader(http.StatusNotFound)
+			_, _ = io.WriteString(w, `{"status_code":34}`)
+		default:
+			t.Errorf("unexpected path: %s", r.URL.Path)
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	prevBase := integrations.TMDBAPIBaseURL
+	integrations.TMDBAPIBaseURL = server.URL
+	t.Cleanup(func() { integrations.TMDBAPIBaseURL = prevBase })
+
+	cfg := &config.Config{}
+	cfg.TMDB.APIKey = "configured"
+	client, err := NewDiscoveryClient(cfg, "tmdb")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	movies, err := client.GetAnticipatedMovies(t.Context(), 5)
+	if err != nil {
+		t.Fatalf("GetAnticipatedMovies() error = %v", err)
+	}
+	if len(movies) != 2 || movies[0].Movie.Title != "Upcoming Film" || movies[0].Movie.IDs.TMDB != 10 || movies[1].Movie.Title != "Missing Details" {
+		t.Fatalf("movies = %+v", movies)
+	}
+	if _, err := client.GetAnticipatedShows(t.Context(), 5); err == nil {
+		t.Fatal("TMDB does not support anticipated shows; expected an error")
 	}
 }
