@@ -466,10 +466,18 @@
     updateTabStyles('tab-custom');
 
     // Populate job type dropdown
+    // Types with a configured source come first, so the form never opens on
+    // one that cannot be created; the rest stay listed to show what Settings unlocks.
     const typeSelect = document.getElementById('custom-type');
-    typeSelect.innerHTML = Object.entries(jobTypes).map(([key, def]) => {
-      return `<option value="${key}">${def.name}${def.sources?.length ? '' : ' (unavailable)'}</option>`;
-    }).join('');
+    const byName = ([, a], [, b]) => a.name.localeCompare(b.name);
+    const entries = Object.entries(jobTypes);
+    const available = entries.filter(([, def]) => def.sources?.length).sort(byName);
+    const unavailable = entries.filter(([, def]) => !def.sources?.length).sort(byName);
+    const option = ([key, def], suffix = '') => `<option value="${key}">${def.name}${suffix}</option>`;
+    typeSelect.innerHTML = available.map(entry => option(entry)).join('')
+      + (unavailable.length
+        ? `<optgroup label="Needs a source in Settings">${unavailable.map(entry => option(entry, ' (unavailable)')).join('')}</optgroup>`
+        : '');
 
     // Trigger initial field update
     updateCustomFormFields();

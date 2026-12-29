@@ -179,6 +179,23 @@ test('CSV cells neutralize spreadsheet formulas and follow RFC 4180 quoting', as
   expect(values).toEqual(["'=1+1", 'plain', '"a,b"', '"say ""hi"""', '"line\nbreak"']);
 });
 
+test('a custom job opens on a job type that can be created', async ({ page }) => {
+  await page.goto('/jobs');
+  await page.getByRole('button', { name: 'New job' }).click();
+  await page.locator('#tab-custom').click();
+
+  const type = page.locator('#custom-type');
+  await expect(type.locator('option:checked')).not.toContainText('unavailable');
+  await expect(page.locator('#custom-create-button')).toBeEnabled();
+  await expect(page.locator('#custom-source')).not.toHaveValue('');
+  // Types without a source come after every usable one.
+  const labels = await type.locator('option').allTextContents();
+  const firstUnavailable = labels.findIndex(label => label.includes('unavailable'));
+  if (firstUnavailable !== -1) {
+    expect(labels.slice(firstUnavailable).every(label => label.includes('unavailable'))).toBe(true);
+  }
+});
+
 test('Steven Lu is offered for popular movie jobs only', async ({ page }) => {
   const errors = [];
   page.on('console', (message) => { if (message.type() === 'error') errors.push(message.text()); });
