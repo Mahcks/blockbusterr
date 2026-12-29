@@ -592,6 +592,23 @@
 
   .svc-password-field { position: relative; }
 
+  /* Shown under a saved secret: the only way to clear one, since a blank field keeps it. */
+  .svc-remove-saved:not([hidden]) {
+    display: flex;
+    margin-top: 6px;
+    align-items: center;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12px;
+    font-weight: 400;
+    cursor: pointer;
+  }
+
+  /* .svc-field label sets display, which would otherwise override [hidden]. */
+  .svc-field .svc-remove-saved[hidden] { display: none; }
+
+  #settings-page .svc-field .svc-remove-saved input { width: auto; padding: 0; }
+
   #settings-page .svc-password-field input { padding-right: 34px; }
 
   .svc-password-toggle {

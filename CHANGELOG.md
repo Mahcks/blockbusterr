@@ -7,6 +7,7 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 ### Fixed
 
 - **New job → Custom Job** opened on a job type that could not be created, such as Most Collected without Trakt, showing "No configured source available". Job types with a configured source are now listed first, and the rest are grouped under "Needs a source in Settings".
+- **Settings** can remove a saved API key, secret or password. A saved one is never shown, and leaving its field blank keeps it, so the only way to clear one, for example to stop using Trakt, was to edit the config file. Each saved key now has a **Remove** box under it. A Trakt secret left without a client ID also showed **Needs attention** with nothing on the page to fix it.
 
 ## [2.1.0-rc.3] - 2026-12-28
 
