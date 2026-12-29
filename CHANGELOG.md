@@ -4,6 +4,8 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+## [2.1.0-rc.3] - 2026-12-28
+
 ### Added
 
 - Dry run can be turned on for one job, in the job editor, or for every job, in **Settings → Automation**, without recreating the container. New custom jobs and jobs from recipes start in dry run. `BLOCKBUSTERR_DRY_RUN=true` still forces dry run for every job, and the page then says so. These switches can only add dry run: none of them can lift another.
