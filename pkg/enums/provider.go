@@ -18,3 +18,24 @@ func (provider DiscoveryProvider) Valid() bool {
 		return false
 	}
 }
+
+// SourceLabel is how a discovery or list source is named on the page, such
+// as "TMDB" for "tmdb". An unknown source is returned unchanged.
+func SourceLabel(source string) string {
+	switch source {
+	case string(DiscoveryProviderTMDB):
+		return "TMDB"
+	case string(DiscoveryProviderTrakt):
+		return "Trakt"
+	case string(DiscoveryProviderSimkl):
+		return "Simkl"
+	case string(DiscoveryProviderStevenLu):
+		return "Steven Lu"
+	case "mdblist":
+		return "MDBList"
+	case "letterboxd":
+		return "Letterboxd"
+	default:
+		return source
+	}
+}

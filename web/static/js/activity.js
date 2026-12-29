@@ -296,6 +296,12 @@ function statusClassForRun(status) {
   return status === 'failed' ? 'run-status-failed' : status === 'running' ? 'run-status-running' : 'run-status-completed';
 }
 
+// Keep in step with enums.SourceLabel in Go.
+function sourceLabel(source) {
+  const labels = { tmdb: 'TMDB', trakt: 'Trakt', simkl: 'Simkl', stevenlu: 'Steven Lu', mdblist: 'MDBList', letterboxd: 'Letterboxd' };
+  return labels[source] || source;
+}
+
 function sourceClass(source) {
   return source === 'simkl' ? 'run-source-simkl' : source === 'tmdb' ? 'run-source-tmdb' : source === 'trakt' ? 'run-source-trakt' : '';
 }
@@ -393,7 +399,7 @@ function renderTimelineRunRow(run) {
       <button data-action="toggle-timeline-run" data-run-id="${run.id}" class="run-timeline-trigger" aria-expanded="false">
         <time class="run-time">${run.started_at ? new Date(run.started_at).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : '-'}</time>
         <span class="run-timeline-main">
-          <span class="run-title"><b>${escapeHTML(jobName)}</b>${source ? `<span class="run-source ${sourceClass(source)}">${escapeHTML(source)}</span>` : ''}<span>${escapeHTML(jobType || 'Job')} · ${escapeHTML(media)} · ${escapeHTML(runMode)} · Run #${Number(run.id || 0)}</span></span>
+          <span class="run-title"><b>${escapeHTML(jobName)}</b>${source ? `<span class="run-source ${sourceClass(source)}">${escapeHTML(sourceLabel(source))}</span>` : ''}<span>${escapeHTML(jobType || 'Job')} · ${escapeHTML(media)} · ${escapeHTML(runMode)} · Run #${Number(run.id || 0)}</span></span>
           <span class="run-row-results">
             <span>${Number(run.total_found || 0)} found</span>
             <span>${Number(run.passed_filters || 0)} passed</span>
@@ -1251,7 +1257,7 @@ htmx.on('htmx:afterSwap', function(evt) {
           </svg>
         </div>
         <div class="text-4xl font-bold text-white mb-1">${stats.added_last_24h || 0}</div>
-        <div class="text-xs text-blue-100">Recent activity</div>
+        <div class="text-xs text-blue-100">Delivered</div>
       </div>
     `;
     loadActivityChart();

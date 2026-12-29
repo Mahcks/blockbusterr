@@ -351,6 +351,8 @@ async function saveSettings() {
         remove.checked = false;
         remove.closest('[data-remove-saved-for]').hidden = input.dataset.saved !== 'true';
       }
+      const placeholder = input.dataset.saved === 'true' ? input.dataset.placeholderSaved : input.dataset.placeholderEmpty;
+      if (placeholder) input.placeholder = placeholder;
     });
     baselineSnapshot = JSON.stringify(JSON.parse(submittedSnapshot).filter(([key]) => !key.endsWith('.remove')));
     updateSaveBar();

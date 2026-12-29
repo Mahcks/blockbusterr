@@ -142,7 +142,7 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 		alert := structures.AlertInfo{
 			ID:      "jobs-info",
 			Title:   "About Jobs",
-			Content: "Jobs fetch content from the selected discovery source and add it to Radarr/Sonarr based on the sync interval. Click a job to configure its source and settings.",
+			Content: "Jobs find titles from a discovery source on a schedule, then add them to Radarr or Sonarr, or request them through Jellyseerr / Seerr. Click a job to change its source and settings.",
 			Class:   "mb-4",
 		}
 		cfg := rg.gctx.Config()
@@ -185,7 +185,7 @@ func RegisterUIRoutes(rg *RouteGroup, app *fiber.App) {
 		alert := structures.AlertInfo{
 			ID:      "jobs-info",
 			Title:   "About Jobs",
-			Content: "Jobs fetch content from the selected discovery source and add it to Radarr/Sonarr based on the sync interval. Click a job to configure its source and settings.",
+			Content: "Jobs find titles from a discovery source on a schedule, then add them to Radarr or Sonarr, or request them through Jellyseerr / Seerr. Click a job to change its source and settings.",
 			Class:   "mb-4",
 		}
 		cfg := rg.gctx.Config()

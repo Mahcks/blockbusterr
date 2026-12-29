@@ -2,19 +2,20 @@ package routes
 
 import (
 	"html/template"
-	"io"
 	"strings"
 	"testing"
 
 	"github.com/mahcks/blockbusterr/internal/database"
+	"github.com/mahcks/blockbusterr/pkg/enums"
 )
 
 func TestActivityTableSupportsLanguage(t *testing.T) {
 	tmpl, err := template.New("activity_table").Funcs(template.FuncMap{
-		"mul":      func(a, b float64) float64 { return a * b },
-		"add":      func(a, b int) int { return a + b },
-		"sub":      func(a, b int) int { return a - b },
-		"contains": strings.Contains,
+		"sourceLabel": enums.SourceLabel,
+		"mul":         func(a, b float64) float64 { return a * b },
+		"add":         func(a, b int) int { return a + b },
+		"sub":         func(a, b int) int { return a - b },
+		"contains":    strings.Contains,
 	}).ParseFiles("../../../../web/templates/activity_table.html")
 	if err != nil {
 		t.Fatal(err)
@@ -24,20 +25,25 @@ func TestActivityTableSupportsLanguage(t *testing.T) {
 		"Page":       1,
 		"TotalPages": 1,
 		"Logs": []activityLogGroup{{
-			Log: database.ActivityLog{Title: "Test", Language: "en"},
+			Log: database.ActivityLog{Title: "Test", Language: "en", JobType: "Balanced Trending", Source: "tmdb"},
 		}},
 	}
-	if err := tmpl.ExecuteTemplate(io.Discard, "activity_table.html", data); err != nil {
+	var out strings.Builder
+	if err := tmpl.ExecuteTemplate(&out, "activity_table.html", data); err != nil {
 		t.Fatal(err)
+	}
+	if !strings.Contains(out.String(), "Balanced Trending · TMDB") {
+		t.Fatal(`the source is not shown as "TMDB"`)
 	}
 }
 
 func TestActivityTableMarksDryRunEntries(t *testing.T) {
 	tmpl, err := template.New("activity_table").Funcs(template.FuncMap{
-		"mul":      func(a, b float64) float64 { return a * b },
-		"add":      func(a, b int) int { return a + b },
-		"sub":      func(a, b int) int { return a - b },
-		"contains": strings.Contains,
+		"sourceLabel": enums.SourceLabel,
+		"mul":         func(a, b float64) float64 { return a * b },
+		"add":         func(a, b int) int { return a + b },
+		"sub":         func(a, b int) int { return a - b },
+		"contains":    strings.Contains,
 	}).ParseFiles("../../../../web/templates/activity_table.html")
 	if err != nil {
 		t.Fatal(err)

@@ -303,9 +303,9 @@
   }
 
   function sourceLabel(source) {
-    if (source === 'tmdb') return 'TMDB';
-    if (source === 'stevenlu') return 'Steven Lu';
-    return capitalize(source);
+    // Keep in step with enums.SourceLabel in Go.
+    const labels = { tmdb: 'TMDB', trakt: 'Trakt', simkl: 'Simkl', stevenlu: 'Steven Lu', mdblist: 'MDBList', letterboxd: 'Letterboxd' };
+    return labels[source] || capitalize(source);
   }
 
   function capitalize(str) {
@@ -743,7 +743,7 @@
 				<span class="shrink-0 text-xs ${template.ready ? 'text-green-400' : 'text-yellow-400'}">${escapeHTML(availability)}</span>
               </div>
               <p class="mt-0.5 text-xs text-slate-500">${escapeHTML(template.description)}</p>
-			  <p class="template-meta">${escapeHTML(capitalize(template.source))} · ${escapeHTML(cadence)} · ${template.limit} candidates · ${template.delivery_limit || 'Unlimited'} deliveries · ${escapeHTML(template.rule_set_name)}</p>
+			  <p class="template-meta">${escapeHTML(sourceLabel(template.source))} · ${escapeHTML(cadence)} · ${template.limit} candidates · ${template.delivery_limit || 'Unlimited'} deliveries · ${escapeHTML(template.rule_set_name)}</p>
             </div>
           </div>
         </button>

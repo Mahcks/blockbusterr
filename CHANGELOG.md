@@ -8,6 +8,13 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 - **New job → Custom Job** opened on a job type that could not be created, such as Most Collected without Trakt, showing "No configured source available". Job types with a configured source are now listed first, and the rest are grouped under "Needs a source in Settings".
 - **Settings** can remove a saved API key, secret or password. A saved one is never shown, and leaving its field blank keeps it, so the only way to clear one, for example to stop using Trakt, was to edit the config file. Each saved key now has a **Remove** box under it. A Trakt secret left without a client ID also showed **Needs attention** with nothing on the page to fix it.
+- **On phones, Settings was off the edge of the header,** and could only be reached by swiping the menu sideways. The header now shows just the logo on phones, so Jobs, Rules, Activity and Settings all fit.
+- **Activity Entries on phones** showed one letter of each title, because the outcome sat beside it. The outcome now goes on its own line.
+- **Activity Entries columns line up.** Outcome, Score and When shifted from row to row with the number of actions, and the grey **would request** badge ran into Score.
+- **Sources are named the same way everywhere:** "TMDB" and "Trakt", not "tmdb" and "trakt", in Activity Entries, Job Runs, recipes ("Connect Trakt") and ranked selection.
+- The **Last 24 Hours** card said "Recent activity" but counts only deliveries, so it showed 0 next to a page of fresh entries. It now says "Delivered".
+- Key, secret and password fields said "Leave blank to keep the saved key" even with nothing saved. They now say "Enter API key" until one is saved.
+- The hidden Settings save bar could be reached with the Tab key.
 
 ## [2.1.0-rc.3] - 2026-12-28
 

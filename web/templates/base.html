@@ -16,21 +16,21 @@
     </a>
 
     <header class="app-header border-b">
-      <div class="mx-auto flex max-w-7xl items-center gap-5 px-4 sm:px-6 lg:px-8">
+      <div class="mx-auto flex max-w-7xl items-center gap-3 sm:gap-5 px-4 sm:px-6 lg:px-8">
         <a href="/jobs" class="flex shrink-0 items-center gap-2 py-3 font-semibold tracking-tight text-slate-50" aria-label="Blockbusterr jobs">
           <svg class="app-brand-mark h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
             <rect x="3" y="5" width="18" height="14" rx="2" stroke-width="2"></rect>
             <path d="M7 5v14M17 5v14M3 9h4M17 9h4M3 15h4M17 15h4" stroke-width="2"></path>
           </svg>
-          Blockbusterr
+          <span class="hidden sm:inline">Blockbusterr</span>
         </a>
 
         <nav class="min-w-0 flex-1 overflow-x-auto" aria-label="Primary navigation">
           <div class="flex min-w-max items-stretch">
-            <a href="/jobs" {{if eq .Title "Blockbusterr - Jobs"}}aria-current="page"{{end}} class="border-b-2 px-3 py-4 text-sm font-medium transition-colors {{if eq .Title "Blockbusterr - Jobs"}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Jobs</a>
-            <a href="/filters" {{if eq .Title "Blockbusterr - Filters"}}aria-current="page"{{end}} class="border-b-2 px-3 py-4 text-sm font-medium transition-colors {{if eq .Title "Blockbusterr - Filters"}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Rules</a>
-            <a href="/activity" {{if eq .Title "Blockbusterr - Activity Log"}}aria-current="page"{{end}} class="border-b-2 px-3 py-4 text-sm font-medium transition-colors {{if eq .Title "Blockbusterr - Activity Log"}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Activity</a>
-            <a href="/config" {{if or (eq .Title "Blockbusterr - Configuration") (eq .Title "Blockbusterr - Settings")}}aria-current="page"{{end}} class="border-b-2 px-3 py-4 text-sm font-medium transition-colors {{if or (eq .Title "Blockbusterr - Configuration") (eq .Title "Blockbusterr - Settings")}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Settings</a>
+            <a href="/jobs" {{if eq .Title "Blockbusterr - Jobs"}}aria-current="page"{{end}} class="border-b-2 px-2 sm:px-3 py-4 text-sm font-medium transition-colors {{if eq .Title "Blockbusterr - Jobs"}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Jobs</a>
+            <a href="/filters" {{if eq .Title "Blockbusterr - Filters"}}aria-current="page"{{end}} class="border-b-2 px-2 sm:px-3 py-4 text-sm font-medium transition-colors {{if eq .Title "Blockbusterr - Filters"}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Rules</a>
+            <a href="/activity" {{if eq .Title "Blockbusterr - Activity Log"}}aria-current="page"{{end}} class="border-b-2 px-2 sm:px-3 py-4 text-sm font-medium transition-colors {{if eq .Title "Blockbusterr - Activity Log"}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Activity</a>
+            <a href="/config" {{if or (eq .Title "Blockbusterr - Configuration") (eq .Title "Blockbusterr - Settings")}}aria-current="page"{{end}} class="border-b-2 px-2 sm:px-3 py-4 text-sm font-medium transition-colors {{if or (eq .Title "Blockbusterr - Configuration") (eq .Title "Blockbusterr - Settings")}}app-nav-current{{else}}border-transparent text-slate-400 hover:border-zinc-600 hover:text-slate-100{{end}}">Settings</a>
           </div>
         </nav>
 

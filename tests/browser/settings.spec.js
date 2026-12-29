@@ -166,3 +166,14 @@ test('a saved key can be removed, which a blank field never does', async ({ page
     } } });
   }
 });
+
+test('key placeholders say what is saved, and the hidden save bar takes no focus', async ({ page }) => {
+  await page.goto('/config');
+  // The fixture saves only a TMDB key.
+  await expect(page.locator('#tmdb-api-key')).toHaveAttribute('placeholder', 'Leave blank to keep the saved key');
+  await expect(page.locator('#radarr-api-key')).toHaveAttribute('placeholder', 'Enter API key');
+  await expect(page.locator('#trakt-client-secret')).toHaveAttribute('placeholder', 'Enter client secret');
+  await expect(page.locator('#save-bar')).toHaveCSS('visibility', 'hidden');
+  await page.locator('#save-button').focus();
+  expect(await page.evaluate(() => document.activeElement?.id)).not.toBe('save-button');
+});
