@@ -285,7 +285,7 @@ func GetTemplate(id string) (JobTemplate, bool) {
 func recipeReadiness(cfg *config.Config, recipe JobTemplate) (bool, string) {
 	job := config.DynamicJob{Type: recipe.Type, Source: recipe.Source}
 	if !IsJobSourceConfigured(cfg, job) {
-		return false, "Connect " + recipe.Source
+		return false, "Connect " + enums.SourceLabel(recipe.Source)
 	}
 	if recipe.Type == string(enums.JobTypeList) && recipe.List != nil && enums.ListKind(recipe.List.Kind) == enums.ListKindWatchlist && (cfg.TMDB.SessionID == "" || cfg.TMDB.AccountID == 0) {
 		return false, "Connect your TMDB account"

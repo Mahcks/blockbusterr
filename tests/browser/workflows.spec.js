@@ -287,3 +287,38 @@ test('dry run is shown on every page and new jobs start in it', async ({ page, r
     await request.delete(`/v1/jobs/${trial.id}`);
   }
 });
+
+test('every main page link fits in the header, phones included', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 640 });
+  await page.goto('/jobs');
+  const width = await page.evaluate(() => innerWidth);
+  for (const name of ['Jobs', 'Rules', 'Activity', 'Settings']) {
+    const box = await page.getByRole('navigation', { name: 'Primary navigation' }).getByRole('link', { name, exact: true }).boundingBox();
+    expect(box.x + box.width, `${name} is cut off`).toBeLessThanOrEqual(width);
+  }
+});
+
+test('Activity Entries keep their columns aligned whatever actions a row has', async ({ page }) => {
+  await page.goto('/activity');
+  // The fixture has no entries, so build two rows with the page's own classes:
+  // one with a single action and one with four.
+  await page.evaluate(() => {
+    const cell = (html) => `<div>${html}</div>`;
+    const row = (actions) => `<article class="activity-ledger-row" data-status="requested">
+      <div class="activity-poster-cell"><div class="activity-poster"></div></div>
+      <div class="min-w-0"><h3>Title</h3></div>
+      ${cell('<span class="activity-status activity-status-simulated">would request</span>')}
+      ${cell('—')}${cell('Dec 28, 8:01 PM')}
+      <div class="activity-row-actions">${actions}</div></article>`;
+    const host = document.createElement('div');
+    host.className = 'activity-ledger';
+    host.innerHTML = row('<a href="#">Details</a>') + row('<a href="#">TMDB</a><a href="#">TVDB</a><button type="button">Block</button><button type="button">Details</button>');
+    document.querySelector('main').prepend(host);
+  });
+  const lefts = await page.locator('.activity-ledger-row').evaluateAll(rows => rows.map(row => [...row.children].map(c => Math.round(c.getBoundingClientRect().left)).join(',')));
+  expect(lefts[0]).toBe(lefts[1]);
+  if (page.viewportSize().width >= 1024) {
+    const badge = page.locator('.activity-ledger-row .activity-status').first();
+    expect(await badge.evaluate(b => b.scrollWidth <= b.parentElement.clientWidth)).toBe(true);
+  }
+});

@@ -16,6 +16,7 @@ import (
 	"github.com/mahcks/blockbusterr/internal/middleware"
 	v1 "github.com/mahcks/blockbusterr/internal/rest/v1"
 	"github.com/mahcks/blockbusterr/internal/rest/v1/routes"
+	"github.com/mahcks/blockbusterr/pkg/enums"
 )
 
 const shutdownTimeout = 5 * time.Second
@@ -46,6 +47,7 @@ func New(gctx global.Context) error {
 	engine.AddFunc("contains", func(s, substr string) bool {
 		return strings.Contains(s, substr)
 	})
+	engine.AddFunc("sourceLabel", enums.SourceLabel)
 
 	app := fiber.New(fiber.Config{
 		Views:                 engine,
