@@ -799,7 +799,7 @@ func validateDynamicJob(cfg *config.Config, job config.DynamicJob) error {
 			return fmt.Errorf("%s jobs do not support the %s source", job.Type, job.Source)
 		}
 		if !jobs.SupportsSourceMedia(job.Type, job.Source, job.MediaType) {
-			return fmt.Errorf("the %s source only supports movie jobs", job.Source)
+			return fmt.Errorf("%s %s jobs do not support media type '%s'", job.Source, job.Type, job.MediaType)
 		}
 		if !jobs.IsProviderConfigured(cfg, job.Source) {
 			return fmt.Errorf("%s is not configured", job.Source)

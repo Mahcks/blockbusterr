@@ -460,6 +460,10 @@ func (t *TMDB) GetPopularMovies(ctx context.Context, limit int) ([]Movie, error)
 	return t.getMovies(ctx, "/movie/popular", limit)
 }
 
+func (t *TMDB) GetUpcomingMovies(ctx context.Context, limit int) ([]Movie, error) {
+	return t.getMovies(ctx, "/movie/upcoming", limit)
+}
+
 func (t *TMDB) GetTrendingShows(ctx context.Context, limit int) ([]Show, error) {
 	return t.getShows(ctx, "/trending/tv/day", limit)
 }
