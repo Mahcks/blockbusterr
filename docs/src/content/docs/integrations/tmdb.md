@@ -20,7 +20,7 @@ Start Blockbusterr with `BLOCKBUSTERR_DRY_RUN=true` before creating custom jobs 
 
 TMDB does not have a separate **Test connection** button in Settings. A successful job preview confirms that Blockbusterr can fetch its discovery data.
 
-The API key field appears blank after saving because saved credentials are hidden. Leaving it blank keeps the existing key.
+The API key field appears blank after saving because saved credentials are hidden. Leaving it blank keeps the existing key. From v2.1.0, to remove a saved key, tick **Remove the saved API key** under the field and save.
 
 ## Choose a discovery method
 

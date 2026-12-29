@@ -116,3 +116,53 @@ test('fresh settings connect, save twice, and retain hidden credentials and defa
     await new Promise(resolve => upstream.close(resolve));
   }
 });
+
+test('a saved key can be removed, which a blank field never does', async ({ page, request }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  // A Trakt secret saved without a client ID, as left behind by clearing only the ID.
+  const response = await request.post('/config/restore', { multipart: { config: {
+    name: 'fixture.yaml', mimeType: 'application/yaml',
+    buffer: Buffer.from('version: v2.0.1\ntmdb:\n  api_key: "browser-test"\ntrakt:\n  client_secret: "left-behind"\njobs:\n  sync_interval: 24h\n  mode: direct\n  list: []\n'),
+  } } });
+  expect(response.ok(), await response.text()).toBeTruthy();
+  try {
+    await page.goto('/config');
+    const status = page.locator('[data-service-status="trakt"]');
+    const remove = page.locator('[data-remove-saved-for="trakt-client-secret"]');
+    await expect(status).toHaveText('Needs attention');
+    await page.locator('#svc-trakt').evaluate(el => { el.open = true; });
+    await expect(remove).toBeVisible();
+    await expect(remove).toHaveText('Remove the saved client secret');
+    // Keys that were never saved have nothing to remove.
+    await page.locator('#svc-mdblist').evaluate(el => { el.open = true; });
+    await expect(page.locator('[data-remove-saved-for="mdblist-api-key"]')).toBeHidden();
+
+    // Ticking it shows the result before saving, and Discard puts it back.
+    await remove.locator('input').check();
+    await expect(status).toHaveText('Not configured');
+    await expect(page.locator('#save-bar')).toHaveAttribute('data-visible', 'true');
+    await page.locator('[data-action="discard"]').click();
+    await expect(remove.locator('input')).not.toBeChecked();
+    await expect(status).toHaveText('Needs attention');
+
+    await remove.locator('input').check();
+    await page.locator('#save-button').click();
+    await expect(page.locator('#save-bar')).toHaveAttribute('data-visible', 'false');
+    await expect(remove).toBeHidden();
+    await expect(status).toHaveText('Not configured');
+
+    await page.reload();
+    await expect(page.locator('[data-service-status="trakt"]')).toHaveText('Not configured');
+    await expect(page.locator('[data-remove-saved-for="trakt-client-secret"]')).toBeHidden();
+    // The TMDB key was left alone.
+    await expect(page.locator('[data-service-status="tmdb"]')).toHaveText('Configured');
+    await expect(page.locator('[data-remove-saved-for="tmdb-api-key"]')).toBeAttached();
+    expect(errors).toEqual([]);
+  } finally {
+    await request.post('/config/restore', { multipart: { config: {
+      name: 'fixture.yaml', mimeType: 'application/yaml',
+      buffer: Buffer.from('version: v2.0.1\ntmdb:\n  api_key: "browser-test"\njobs:\n  sync_interval: 24h\n  mode: direct\n  list: []\n'),
+    } } });
+  }
+});

@@ -114,10 +114,14 @@ func determineConfigPath() string {
 	return config.DefaultFilePath()
 }
 
-// preserveBlankSecret keeps an existing credential unless the user supplies a replacement.
+// preserveBlankSecret keeps a saved secret when its field is left blank,
+// because the page never shows saved secrets. Ticking the field's
+// "<field>.remove" box clears it instead; a newly typed value wins over both.
 func preserveBlankSecret(c *fiber.Ctx, field string, destination *string) {
 	if value := strings.TrimSpace(c.FormValue(field)); value != "" {
 		*destination = value
+	} else if c.FormValue(field+".remove") == "true" {
+		*destination = ""
 	}
 }
 

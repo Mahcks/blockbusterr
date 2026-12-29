@@ -72,6 +72,7 @@
                       <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                     </button>
                   </div>
+                  <label class="svc-remove-saved" data-remove-saved-for="tmdb-api-key"{{if not .Config.TMDB.APIKey}} hidden{{end}}><input type="checkbox" name="tmdb.api_key.remove" value="true"> Remove the saved API key</label>
                 </div>
               </div>
               <div class="svc-test-row">
@@ -138,6 +139,7 @@
                       <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                     </button>
                   </div>
+                  <label class="svc-remove-saved" data-remove-saved-for="trakt-client-secret"{{if not .Config.Trakt.ClientSecret}} hidden{{end}}><input type="checkbox" name="trakt.client_secret.remove" value="true"> Remove the saved client secret</label>
                 </div>
               </div>
               <div class="svc-test-row">
@@ -183,6 +185,7 @@
                       <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268-2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                     </button>
                   </div>
+                  <label class="svc-remove-saved" data-remove-saved-for="mdblist-api-key"{{if not .Config.MDBList.APIKey}} hidden{{end}}><input type="checkbox" name="mdblist.api_key.remove" value="true"> Remove the saved API key</label>
                   <p class="svc-help">Used only for MDBList list and watchlist jobs. Free accounts include 1,000 API requests per day.</p>
                 </div>
               </div>
@@ -248,6 +251,7 @@
                       <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                     </button>
                   </div>
+                  <label class="svc-remove-saved" data-remove-saved-for="radarr-api-key"{{if not .Config.Radarr.APIKey}} hidden{{end}}><input type="checkbox" name="radarr.api_key.remove" value="true"> Remove the saved API key</label>
                 </div>
               </div>
               <div class="svc-test-row">
@@ -318,6 +322,7 @@
                       <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                     </button>
                   </div>
+                  <label class="svc-remove-saved" data-remove-saved-for="sonarr-api-key"{{if not .Config.Sonarr.APIKey}} hidden{{end}}><input type="checkbox" name="sonarr.api_key.remove" value="true"> Remove the saved API key</label>
                 </div>
               </div>
               <div class="svc-test-row">
@@ -389,6 +394,7 @@
                       <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                     </button>
                   </div>
+                  <label class="svc-remove-saved" data-remove-saved-for="jellyseerr-api-key"{{if not .Config.Jellyseerr.APIKey}} hidden{{end}}><input type="checkbox" name="jellyseerr.api_key.remove" value="true"> Remove the saved API key</label>
                 </div>
                 <div class="svc-field svc-field-wide">
                   <label for="jellyseerr-user-id">User ID<span class="optional">(optional)</span></label>
@@ -411,12 +417,13 @@
                   <div class="svc-field">
                     <label for="jellyseerr-request-password">Request password<span class="optional">(optional)</span></label>
                     <div class="svc-password-field">
-                      <input type="password" id="jellyseerr-request-password" name="jellyseerr.request_credentials.password" value="" placeholder="Leave blank to keep the saved password" autocomplete="new-password">
+                      <input type="password" id="jellyseerr-request-password" name="jellyseerr.request_credentials.password" value="" data-saved="{{if .Config.Jellyseerr.RequestCredentials.Password}}true{{else}}false{{end}}" placeholder="Leave blank to keep the saved password" autocomplete="new-password">
                       <button type="button" class="svc-password-toggle" data-action="toggle-password" data-target="jellyseerr-request-password" aria-label="Show request password" aria-pressed="false">
                         <svg class="eye-open" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z"></path></svg>
                         <svg class="eye-closed hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13.875 18.825A10.05 10.05 0 0112 19c-4.478 0-8.268-2.943-9.543-7a9.97 9.97 0 011.563-3.029m5.858.908a3 3 0 114.243 4.243M9.878 9.878l4.242 4.242M9.88 9.88l-3.29-3.29m7.532 7.532l3.29 3.29M3 3l3.59 3.59m0 0A9.953 9.953 0 0112 5c4.478 0 8.268 2.943 9.543 7a10.025 10.025 0 01-4.132 5.411m0 0L21 21"></path></svg>
                       </button>
                     </div>
+                    <label class="svc-remove-saved" data-remove-saved-for="jellyseerr-request-password"{{if not .Config.Jellyseerr.RequestCredentials.Password}} hidden{{end}}><input type="checkbox" name="jellyseerr.request_credentials.password.remove" value="true"> Remove the saved password</label>
                   </div>
                 </div>
               </details>

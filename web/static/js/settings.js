@@ -97,7 +97,8 @@ function fieldValue(form, name) {
 }
 
 function hasCredential(form, name) {
-  return Boolean(fieldValue(form, name) || form.elements[name]?.dataset.saved === 'true');
+  const removing = form.elements[`${name}.remove`]?.checked;
+  return Boolean(fieldValue(form, name) || (form.elements[name]?.dataset.saved === 'true' && !removing));
 }
 
 // ---- Service status -----------------------------------------------------
@@ -339,10 +340,19 @@ async function saveSettings() {
       window.showNotification?.(result.error || 'Failed to save configuration.', 'error');
       return;
     }
-    baselineSnapshot = submittedSnapshot;
+    // Saved secrets: a typed value is now saved, a ticked Remove box cleared
+    // one. Either way the Remove box starts unticked again, and only shows
+    // while something is saved.
     form.querySelectorAll('[data-saved]').forEach((input) => {
+      const remove = form.elements[`${input.name}.remove`];
       if (formData.get(input.name)) input.dataset.saved = 'true';
+      else if (remove?.checked) input.dataset.saved = 'false';
+      if (remove) {
+        remove.checked = false;
+        remove.closest('[data-remove-saved-for]').hidden = input.dataset.saved !== 'true';
+      }
     });
+    baselineSnapshot = JSON.stringify(JSON.parse(submittedSnapshot).filter(([key]) => !key.endsWith('.remove')));
     updateSaveBar();
     updateSelectionControls();
     setSaveStatus('Saved', 'success');
