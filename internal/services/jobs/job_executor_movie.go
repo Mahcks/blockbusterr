@@ -436,13 +436,29 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 	skipped := 0
 	failed := 0
 	budget := newDeliveryBudget(e.Config, e.Database, jobConfig.JobID, e.currentRunID, jobConfig.DeliveryLimit, e.DryRun)
+	// Set once Jellyseerr / Seerr stops answering or rejects the key. Each
+	// further request would wait out the same timeout, so the rest of the run
+	// is recorded as failed without asking again.
+	var seerrDown error
 
 	for _, movie := range movies {
 		if ctx.Err() != nil {
 			return
 		}
+		if seerrDown != nil {
+			e.failMovieDelivery(jobConfig, movie, scoreMap, seerrDownReason(seerrDown))
+			failed++
+			continue
+		}
 		// Check if movie already exists in Jellyseerr
 		mediaInfo, err := jellyseerrClient.GetMovieInfoContext(ctx, movie.IDs.TMDB)
+		if err != nil && integrations.IsServiceDown(err) && ctx.Err() == nil {
+			seerrDown = err
+			log.Errorf("Jellyseerr / Seerr is unavailable, so the rest of '%s' is not requested: %v", jobConfig.JobName, err)
+			e.failMovieDelivery(jobConfig, movie, scoreMap, seerrDownReason(err))
+			failed++
+			continue
+		}
 		if err != nil {
 			log.Debugf("Failed to check Jellyseerr status for '%s (%d)': %v", movie.Title, movie.Year, err)
 		} else if mediaInfo.HasMediaInfo() {
@@ -562,6 +578,11 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 					}
 					skipped++
 				} else {
+					// Only a request that got no answer: a 401 or 403 here can be
+					// one request's own refusal, such as a user's quota.
+					if integrations.IsUnreachable(err) && ctx.Err() == nil {
+						seerrDown = err
+					}
 					log.Errorf("Failed to request movie '%s (%d)' via Jellyseerr: %v", movie.Title, movie.Year, err)
 					e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusFailed, err.Error())
 					failed++

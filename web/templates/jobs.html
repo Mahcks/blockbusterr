@@ -5,8 +5,10 @@
 {{if not .Readiness.Complete}}
 <aside class="readiness-inline" aria-label="Setup status">
   <i data-lucide="circle-alert" aria-hidden="true"></i>
-  <span><strong>{{.Readiness.Automation.Title}}</strong> {{.Readiness.Automation.Message}}</span>
-  <a href="{{if ne .Readiness.Discovery.State "ready"}}{{.Readiness.Discovery.Href}}{{else if ne .Readiness.Delivery.State "ready"}}{{.Readiness.Delivery.Href}}{{else}}{{.Readiness.Automation.Href}}{{end}}">{{if eq .Readiness.Automation.State "not_started"}}Create job{{else}}Review setup{{end}}</a>
+  {{/* The first step not done yet: a job cannot deliver before its source and destination are connected. */}}
+  {{$step := .Readiness.Automation}}{{if ne .Readiness.Discovery.State "ready"}}{{$step = .Readiness.Discovery}}{{else if ne .Readiness.Delivery.State "ready"}}{{$step = .Readiness.Delivery}}{{end}}
+  <span><strong>{{$step.Title}}</strong> {{$step.Message}}</span>
+  {{if ne $step.Href "/jobs"}}<a href="{{$step.Href}}">Open Settings</a>{{else if eq $step.State "not_started"}}<button type="button" data-action="open-add-job">Create job</button>{{else}}<a href="#active-jobs-heading">Review jobs</a>{{end}}
 </aside>
 {{end}}
 

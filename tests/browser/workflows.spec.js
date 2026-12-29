@@ -322,3 +322,11 @@ test('Activity Entries keep their columns aligned whatever actions a row has', a
     expect(await badge.evaluate(b => b.scrollWidth <= b.parentElement.clientWidth)).toBe(true);
   }
 });
+
+test('the Jobs setup banner names the first step still to do', async ({ page }) => {
+  // The fixture has a TMDB key but no Radarr or Sonarr.
+  await page.goto('/jobs');
+  const banner = page.locator('[aria-label="Setup status"]');
+  await expect(banner).toContainText('Connect delivery');
+  await expect(banner.getByRole('link', { name: 'Open Settings' })).toHaveAttribute('href', '/config#connections');
+});
