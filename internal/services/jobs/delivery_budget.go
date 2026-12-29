@@ -125,6 +125,33 @@ func (e *MovieJobExecutor) skipMovieDelivery(jobConfig JobConfig, movie integrat
 	}
 }
 
+func (e *MovieJobExecutor) failMovieDelivery(jobConfig JobConfig, movie integrations.Movie, scoreMap map[string]ScoreInfo, reason string) {
+	e.updateDecisionOutcome(movie.IDs, enums.ActivityStatusFailed, reason)
+	if e.Database == nil {
+		return
+	}
+	scoreInfo := scoreMap[integrations.MovieKey(movie.IDs)]
+	if err := e.Database.LogActivity(database.ActivityLog{
+		Timestamp: time.Now(), JobID: jobConfig.JobID, RunID: e.currentRunID, JobType: jobConfig.JobName,
+		MediaType: "movie", Title: movie.Title, Year: movie.Year, Language: movie.Language,
+		TMDBID: movie.IDs.TMDB, IMDBID: movie.IDs.IMDB, PosterURL: GetTMDBPosterURL(e.Config, movie.IDs.TMDB, "movie"),
+		Score: scoreInfo.Score, Rank: scoreInfo.Rank, Status: string(enums.ActivityStatusFailed), Message: reason,
+		FilterDetails: e.getFilterDetailsForMovie(movie.IDs),
+	}); err != nil {
+		slog.Error("Failed to log movie delivery failure", "title", movie.Title, "err", err)
+	}
+}
+
+// seerrDownReason is the Activity Entry message for a title not requested
+// because Jellyseerr / Seerr stopped answering, or rejected the API key,
+// earlier in the same run.
+func seerrDownReason(err error) string {
+	if apiErr, ok := errors.AsType[*integrations.APIError](err); ok {
+		return "Not requested: " + apiErr.Error()
+	}
+	return "Not requested: Jellyseerr / Seerr could not be reached. Check it is running and its URL in Settings."
+}
+
 func (e *ShowJobExecutor) skipShowDelivery(jobConfig JobConfig, show integrations.Show, scoreMap map[string]ScoreInfo, reason string) {
 	e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, reason)
 	if e.Database == nil {

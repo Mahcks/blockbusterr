@@ -526,14 +526,29 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 	skipped := 0
 	failed := 0
 	budget := newDeliveryBudget(e.Config, e.Database, jobConfig.JobID, e.currentRunID, jobConfig.DeliveryLimit, e.DryRun)
+	// Set once Jellyseerr / Seerr stops answering or rejects the key; see the
+	// movie executor.
+	var seerrDown error
 
 	for _, show := range shows {
 		if ctx.Err() != nil {
 			return
 		}
+		if seerrDown != nil {
+			e.failShowDelivery(jobConfig, show, scoreMap, seerrDownReason(seerrDown))
+			failed++
+			continue
+		}
 		// Jellyseerr uses TMDB IDs for TV shows, not TVDB
 		// Check if show already exists in Jellyseerr
 		mediaInfo, err := jellyseerrClient.GetShowInfoContext(ctx, show.IDs.TMDB)
+		if err != nil && integrations.IsServiceDown(err) && ctx.Err() == nil {
+			seerrDown = err
+			log.Errorf("Jellyseerr / Seerr is unavailable, so the rest of '%s' is not requested: %v", jobConfig.JobName, err)
+			e.failShowDelivery(jobConfig, show, scoreMap, seerrDownReason(err))
+			failed++
+			continue
+		}
 		if err != nil {
 			log.Debugf("Failed to check Jellyseerr status for '%s (%d)': %v", show.Title, show.Year, err)
 		} else if mediaInfo.HasMediaInfo() {
@@ -656,6 +671,11 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 					}
 					skipped++
 				} else {
+					// Only a request that got no answer: a 401 or 403 here can be
+					// one request's own refusal, such as a user's quota.
+					if integrations.IsUnreachable(err) && ctx.Err() == nil {
+						seerrDown = err
+					}
 					log.Errorf("Failed to request show '%s (%d)' via Jellyseerr: %v", show.Title, show.Year, err)
 					e.updateDecisionOutcome(show.IDs, enums.ActivityStatusFailed, err.Error())
 					failed++

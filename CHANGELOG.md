@@ -15,6 +15,9 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 - The **Last 24 Hours** card said "Recent activity" but counts only deliveries, so it showed 0 next to a page of fresh entries. It now says "Delivered".
 - Key, secret and password fields said "Leave blank to keep the saved key" even with nothing saved. They now say "Enter API key" until one is saved.
 - The hidden Settings save bar could be reached with the Tab key.
+- **A job no longer waits on Jellyseerr / Seerr title by title when it is down.** Each title waited out a 30-second timeout, so a 50-title job took about 25 minutes, and a dry run then reported every title as **would request**. Once Seerr cannot be reached, or rejects the API key, the rest of the run is recorded as Failed with the reason, without asking again. One failed check, such as a server error, still affects only that title.
+- The **Jobs setup banner** said "Create your first job" even when a discovery source or delivery service was still missing. It now names the first step still to do and links to Settings, and **Create job** opens the New job dialog instead of reloading the page.
+- The **Choose File** buttons in Data and recovery match the page's other buttons.
 
 ## [2.1.0-rc.3] - 2026-12-28
 

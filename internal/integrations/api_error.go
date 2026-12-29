@@ -101,6 +101,24 @@ func (err *requestError) Error() string {
 }
 func (err *requestError) Unwrap() error { return err.cause }
 
+// IsServiceDown reports an error that every further request to the same
+// service would repeat: the request never got an answer (refused, unreachable,
+// timed out), or the service rejected the API key. A request canceled by its
+// own context is not one: the caller stopped it.
+func IsServiceDown(err error) bool {
+	if apiErr, ok := errors.AsType[*APIError](err); ok {
+		return apiErr.StatusCode == http.StatusUnauthorized || apiErr.StatusCode == http.StatusForbidden
+	}
+	return IsUnreachable(err)
+}
+
+// IsUnreachable reports a request that never got an answer: refused,
+// unreachable, or timed out. A request canceled by its own context is not one.
+func IsUnreachable(err error) bool {
+	transport, ok := errors.AsType[*requestError](err)
+	return ok && !errors.Is(transport.cause, context.Canceled)
+}
+
 func doRequest(client *http.Client, req *http.Request) (*http.Response, error) {
 	response, err := client.Do(req)
 	if err != nil {

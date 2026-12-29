@@ -319,8 +319,10 @@
   .readiness-inline > svg { width: 15px; height: 15px; flex: none; color: rgb(250 204 21); }
   .readiness-inline span { min-width: 0; flex: 1; }
   .readiness-inline strong { margin-right: 4px; color: rgb(253 230 138); font-weight: 600; }
-  .readiness-inline a { flex: none; color: rgb(253 230 138); font-weight: 600; }
-  .readiness-inline a:hover { text-decoration: underline; }
+  .readiness-inline a,
+  .readiness-inline button { flex: none; border: 0; padding: 0; background: none; color: rgb(253 230 138); font: inherit; font-weight: 600; cursor: pointer; }
+  .readiness-inline a:hover,
+  .readiness-inline button:hover { text-decoration: underline; }
 
   .upgrade-notice {
     display: grid;
@@ -1009,8 +1011,25 @@
 
   .data-file-input {
     max-width: 15rem;
+    color: var(--muted);
     font-size: 11.5px;
   }
+
+  /* The browser's own Choose File button, drawn like the page's buttons. */
+  .data-file-input::file-selector-button {
+    margin-right: 8px;
+    padding: 5px 10px;
+    border: 1px solid var(--border-strong);
+    border-radius: 6px;
+    background: var(--surface-raised);
+    color: var(--text);
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+    transition: border-color 120ms ease, background-color 120ms ease;
+  }
+
+  .data-file-input::file-selector-button:hover { border-color: var(--muted); }
 
   .data-file-status { color: var(--muted); font-size: 11.5px; }
 
