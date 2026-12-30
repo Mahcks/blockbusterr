@@ -4,6 +4,8 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+## [2.1.0-rc.4] - 2026-12-29
+
 ### Fixed
 
 - **New job → Custom Job** opened on a job type that could not be created, such as Most Collected without Trakt, showing "No configured source available". Job types with a configured source are now listed first, and the rest are grouped under "Needs a source in Settings".
