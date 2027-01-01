@@ -399,6 +399,11 @@ type Config struct {
 	ConfigFilePath   string                                            `mapstructure:"-" json:"-" yaml:"-"`
 	LoadTraktToken   func() (access, refresh string, expires int64)    `mapstructure:"-" json:"-" yaml:"-"`
 	UpdateTraktToken func(access, refresh string, expires int64) error `mapstructure:"-" json:"-" yaml:"-"`
+
+	// fileValues holds, for each setting an environment variable overrides,
+	// what the config file had there (nil when it had nothing), so Save keeps
+	// the override out of the file. Keys are YAML paths joined with ".".
+	fileValues map[string]*yaml.Node
 }
 
 // Clone returns an independent configuration value suitable for copy-on-write updates.
@@ -414,6 +419,7 @@ func (c *Config) Clone() (*Config, error) {
 	clone.ConfigFilePath = c.ConfigFilePath
 	clone.UpdateTraktToken = c.UpdateTraktToken
 	clone.LoadTraktToken = c.LoadTraktToken
+	clone.fileValues = c.fileValues
 	return clone, nil
 }
 
@@ -442,11 +448,15 @@ func New(version string) (*Config, error) {
 	}
 
 	c := &Config{}
+	var file yaml.Node
 	for _, dir := range paths {
 		path := filepath.Join(dir, configFileName)
 		data, err := os.ReadFile(path)
 		if err == nil {
 			if err := yaml.Unmarshal(data, c); err != nil {
+				return nil, fmt.Errorf("config load error: %w", err)
+			}
+			if err := yaml.Unmarshal(data, &file); err != nil {
 				return nil, fmt.Errorf("config load error: %w", err)
 			}
 			c.ConfigFilePath = path
@@ -459,8 +469,15 @@ func New(version string) (*Config, error) {
 	if c.ConfigFilePath == "" {
 		fmt.Println("No config file found, using only ENV variables")
 	}
-	if err := applyEnvironment(reflect.ValueOf(c).Elem(), nil); err != nil {
+	overridden, err := applyEnvironment(reflect.ValueOf(c).Elem(), nil)
+	if err != nil {
 		return nil, fmt.Errorf("config environment: %w", err)
+	}
+	if len(overridden) > 0 {
+		c.fileValues = make(map[string]*yaml.Node, len(overridden))
+		for _, path := range overridden {
+			c.fileValues[strings.Join(path, ".")] = lookupNode(&file, path)
+		}
 	}
 
 	if err := c.ValidateJSON(); err != nil {
@@ -531,7 +548,10 @@ func (c *Config) applyDefaults() {
 	c.MigrateRuleSets()
 }
 
-func applyEnvironment(value reflect.Value, path []string) error {
+// applyEnvironment sets every field named by an environment variable and
+// returns the YAML path of each one it set.
+func applyEnvironment(value reflect.Value, path []string) ([][]string, error) {
+	var overridden [][]string
 	typeOfValue := value.Type()
 	for i := 0; i < value.NumField(); i++ {
 		field, fieldType := value.Field(i), typeOfValue.Field(i)
@@ -539,11 +559,13 @@ func applyEnvironment(value reflect.Value, path []string) error {
 		if name == "" || name == "-" || !field.CanSet() {
 			continue
 		}
-		fieldPath := append(path, name)
+		fieldPath := append(slices.Clone(path), name)
 		if field.Kind() == reflect.Struct {
-			if err := applyEnvironment(field, fieldPath); err != nil {
-				return err
+			nested, err := applyEnvironment(field, fieldPath)
+			if err != nil {
+				return nil, err
 			}
+			overridden = append(overridden, nested...)
 			continue
 		}
 		raw, ok := os.LookupEnv(strings.ToUpper(strings.Join(fieldPath, "_")))
@@ -570,10 +592,90 @@ func applyEnvironment(value reflect.Value, path []string) error {
 			err = yaml.Unmarshal([]byte(raw), field.Addr().Interface())
 		}
 		if err != nil {
-			return fmt.Errorf("%s: %w", strings.ToUpper(strings.Join(fieldPath, "_")), err)
+			return nil, fmt.Errorf("%s: %w", strings.ToUpper(strings.Join(fieldPath, "_")), err)
+		}
+		overridden = append(overridden, fieldPath)
+	}
+	return overridden, nil
+}
+
+// lookupNode returns the value at path in a YAML document, or nil.
+func lookupNode(node *yaml.Node, path []string) *yaml.Node {
+	if node.Kind == yaml.DocumentNode && len(node.Content) > 0 {
+		node = node.Content[0]
+	}
+	for _, key := range path {
+		if node.Kind != yaml.MappingNode {
+			return nil
+		}
+		var next *yaml.Node
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			if node.Content[i].Value == key {
+				next = node.Content[i+1]
+			}
+		}
+		if next == nil {
+			return nil
+		}
+		node = next
+	}
+	return node
+}
+
+// setNode puts value at path in a YAML mapping, creating mappings on the way,
+// or removes the key when value is nil.
+func setNode(node *yaml.Node, path []string, value *yaml.Node) {
+	for depth, key := range path {
+		if node.Kind != yaml.MappingNode {
+			return
+		}
+		index := -1
+		for i := 0; i+1 < len(node.Content); i += 2 {
+			if node.Content[i].Value == key {
+				index = i
+			}
+		}
+		last := depth == len(path)-1
+		switch {
+		case last && value == nil:
+			if index >= 0 {
+				node.Content = append(node.Content[:index], node.Content[index+2:]...)
+			}
+			return
+		case last:
+			if index >= 0 {
+				node.Content[index+1] = value
+			} else {
+				node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, value)
+			}
+			return
+		case index < 0:
+			if value == nil {
+				return
+			}
+			child := &yaml.Node{Kind: yaml.MappingNode, Tag: "!!map"}
+			node.Content = append(node.Content, &yaml.Node{Kind: yaml.ScalarNode, Tag: "!!str", Value: key}, child)
+			node = child
+		default:
+			node = node.Content[index+1]
 		}
 	}
-	return nil
+}
+
+// marshalForFile encodes the configuration as it belongs in the config file:
+// settings an environment variable overrides keep the file's own value.
+func (c *Config) marshalForFile() ([]byte, error) {
+	if len(c.fileValues) == 0 {
+		return yaml.Marshal(c)
+	}
+	var document yaml.Node
+	if err := document.Encode(c); err != nil {
+		return nil, err
+	}
+	for path, value := range c.fileValues {
+		setNode(&document, strings.Split(path, "."), value)
+	}
+	return yaml.Marshal(&document)
 }
 
 // ValidateJSON rejects values such as YAML NaN and infinity that cannot be served
@@ -594,8 +696,8 @@ func (c *Config) Save() error {
 		return fmt.Errorf("no config file path set, cannot save")
 	}
 
-	// Marshal to YAML
-	data, err := yaml.Marshal(c)
+	// Marshal to YAML, leaving environment overrides out of the file.
+	data, err := c.marshalForFile()
 	if err != nil {
 		return fmt.Errorf("failed to marshal config: %w", err)
 	}

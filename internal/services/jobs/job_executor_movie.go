@@ -125,8 +125,7 @@ func (e *MovieJobExecutor) Execute(
 	if ctx.Err() != nil {
 		executionErr = ctx.Err()
 	} else if jobConfig.Mode == "jellyseerr" {
-		e.executeMoviesJellyseerr(ctx, jobConfig, filteredMovies, scoreMap)
-		executionErr = ctx.Err()
+		executionErr = e.executeMoviesJellyseerr(ctx, jobConfig, filteredMovies, scoreMap)
 	} else {
 		executionErr = e.executeMoviesDirect(ctx, jobConfig, filteredMovies, scoreMap)
 	}
@@ -422,7 +421,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 	jobConfig JobConfig,
 	movies []integrations.Movie,
 	scoreMap map[string]ScoreInfo,
-) {
+) error {
 	jellyseerrClient := integrations.NewJellyseerr(integrations.JellyseerrConfig{
 		URL:             e.Config.Jellyseerr.URL,
 		APIKey:          e.Config.Jellyseerr.APIKey,
@@ -443,7 +442,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 
 	for _, movie := range movies {
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
 		if seerrDown != nil {
 			e.failMovieDelivery(jobConfig, movie, scoreMap, seerrDownReason(seerrDown))
@@ -495,8 +494,7 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 		}
 		repeatReason, repeatErr := repeatSkipReason(e.Config, e.Database, jobConfig.RepeatPolicy, "movie", movie.IDs.TMDB, 0, time.Now())
 		if repeatErr != nil {
-			log.Errorf("Failed to check movie delivery history: %v", repeatErr)
-			return
+			return fmt.Errorf("failed to check movie delivery history: %w", repeatErr)
 		}
 		if repeatReason != "" {
 			e.skipMovieDelivery(jobConfig, movie, scoreMap, repeatReason)
@@ -683,6 +681,10 @@ func (e *MovieJobExecutor) executeMoviesJellyseerr(
 	}
 
 	log.Infof("'%s (%s)' job completed - Requested: %d, Skipped: %d, Failed: %d", jobConfig.JobName, jobConfig.JobID, requested, skipped, failed)
+	if seerrDown != nil {
+		return seerrDownError{cause: seerrDown}
+	}
+	return nil
 }
 
 // evaluateMoviesWithDecisions evaluates all movies through filters and scoring, tracking detailed decisions

@@ -146,11 +146,22 @@ func (e *MovieJobExecutor) failMovieDelivery(jobConfig JobConfig, movie integrat
 // because Jellyseerr / Seerr stopped answering, or rejected the API key,
 // earlier in the same run.
 func seerrDownReason(err error) string {
-	if apiErr, ok := errors.AsType[*integrations.APIError](err); ok {
-		return "Not requested: " + apiErr.Error()
-	}
-	return "Not requested: Jellyseerr / Seerr could not be reached. Check it is running and its URL in Settings."
+	return "Not requested: " + seerrDownCause(err)
 }
+
+func seerrDownCause(err error) string {
+	if apiErr, ok := errors.AsType[*integrations.APIError](err); ok {
+		return apiErr.Error()
+	}
+	return "Jellyseerr / Seerr could not be reached. Check it is running and its URL in Settings."
+}
+
+// seerrDownError fails the job run, so Job Runs shows it as failed with the
+// same reason as its Activity Entries instead of as completed.
+type seerrDownError struct{ cause error }
+
+func (e seerrDownError) Error() string { return "Requests stopped: " + seerrDownCause(e.cause) }
+func (e seerrDownError) Unwrap() error { return e.cause }
 
 func (e *ShowJobExecutor) skipShowDelivery(jobConfig JobConfig, show integrations.Show, scoreMap map[string]ScoreInfo, reason string) {
 	e.updateDecisionOutcome(show.IDs, enums.ActivityStatusSkipped, reason)

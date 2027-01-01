@@ -84,7 +84,9 @@ func TestDeliveryFailureBudget(t *testing.T) {
 								t.Fatal(err)
 							}
 						} else {
-							executor.executeMoviesJellyseerr(t.Context(), job, movies, nil)
+							if err := executor.executeMoviesJellyseerr(t.Context(), job, movies, nil); (err != nil) != (outcome == "disconnect") {
+								t.Fatal(err)
+							}
 						}
 					} else {
 						executor := &ShowJobExecutor{Config: cfg, Database: db}
@@ -94,7 +96,9 @@ func TestDeliveryFailureBudget(t *testing.T) {
 								t.Fatal(err)
 							}
 						} else {
-							executor.executeShowsJellyseerr(t.Context(), job, shows, nil)
+							if err := executor.executeShowsJellyseerr(t.Context(), job, shows, nil); (err != nil) != (outcome == "disconnect") {
+								t.Fatal(err)
+							}
 						}
 					}
 					wantPosts, wantUsage := int32(1), 1

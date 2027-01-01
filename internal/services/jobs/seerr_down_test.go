@@ -16,8 +16,9 @@ import (
 )
 
 // runSeerrJob requests three titles through Jellyseerr / Seerr at url and
-// returns the Activity Entries the run left.
-func runSeerrJob(t *testing.T, url, media string, dryRun bool) []database.ActivityLog {
+// returns the Activity Entries the run left, and the error that decides
+// whether Job Runs records the run as failed.
+func runSeerrJob(t *testing.T, url, media string, dryRun bool) ([]database.ActivityLog, error) {
 	t.Helper()
 	db, err := database.New(t.TempDir())
 	if err != nil {
@@ -27,25 +28,34 @@ func runSeerrJob(t *testing.T, url, media string, dryRun bool) []database.Activi
 	cfg := &config.Config{}
 	cfg.Jellyseerr.URL, cfg.Jellyseerr.APIKey = url, "test"
 	job := JobConfig{JobID: "seerr", JobName: "Seerr", Mode: "jellyseerr"}
+	var runErr error
 	ids := []integrations.IDs{{TMDB: 1, TVDB: 1}, {TMDB: 2, TVDB: 2}, {TMDB: 3, TVDB: 3}}
 	if media == "movie" {
 		movies := make([]integrations.Movie, len(ids))
 		for i, id := range ids {
 			movies[i] = integrations.Movie{Title: "Movie", IDs: id}
 		}
-		(&MovieJobExecutor{Config: cfg, Database: db, DryRun: dryRun}).executeMoviesJellyseerr(t.Context(), job, movies, nil)
+		runErr = (&MovieJobExecutor{Config: cfg, Database: db, DryRun: dryRun}).executeMoviesJellyseerr(t.Context(), job, movies, nil)
 	} else {
 		shows := make([]integrations.Show, len(ids))
 		for i, id := range ids {
 			shows[i] = integrations.Show{Title: "Show", IDs: id}
 		}
-		(&ShowJobExecutor{Config: cfg, Database: db, DryRun: dryRun}).executeShowsJellyseerr(t.Context(), job, shows, nil)
+		runErr = (&ShowJobExecutor{Config: cfg, Database: db, DryRun: dryRun}).executeShowsJellyseerr(t.Context(), job, shows, nil)
 	}
 	logs, err := db.GetRecentActivityFiltered(100, "", "", "", "")
 	if err != nil {
 		t.Fatal(err)
 	}
-	return logs
+	return logs, runErr
+}
+
+// requireRunFailed checks the run itself is reported as failed, not completed.
+func requireRunFailed(t *testing.T, err error, media, reason string) {
+	t.Helper()
+	if err == nil || !strings.HasPrefix(err.Error(), "Requests stopped: ") || !strings.Contains(err.Error(), reason) {
+		t.Fatalf("%s: run error %v, want the run marked failed with %q", media, err, reason)
+	}
 }
 
 func requireAllFailed(t *testing.T, logs []database.ActivityLog, reason string) {
@@ -72,8 +82,9 @@ func TestUnreachableSeerrFailsTheRunWithoutWaitingOnEveryTitle(t *testing.T) {
 	for _, media := range []string{"movie", "show"} {
 		for _, dryRun := range []bool{true, false} {
 			started := time.Now()
-			logs := runSeerrJob(t, closed, media, dryRun)
+			logs, runErr := runSeerrJob(t, closed, media, dryRun)
 			requireAllFailed(t, logs, "could not be reached")
+			requireRunFailed(t, runErr, media, "could not be reached")
 			if elapsed := time.Since(started); elapsed > 10*time.Second {
 				t.Fatalf("%s dry run %t took %s", media, dryRun, elapsed)
 			}
@@ -88,9 +99,10 @@ func TestSeerrRejectingTheKeyIsAskedOnce(t *testing.T) {
 			requests.Add(1)
 			w.WriteHeader(http.StatusUnauthorized)
 		}))
-		logs := runSeerrJob(t, server.URL, media, false)
+		logs, runErr := runSeerrJob(t, server.URL, media, false)
 		server.Close()
 		requireAllFailed(t, logs, "rejected the API key")
+		requireRunFailed(t, runErr, media, "rejected the API key")
 		if requests.Load() != 1 {
 			t.Fatalf("%s: %d requests to Seerr, want 1", media, requests.Load())
 		}
@@ -111,8 +123,11 @@ func TestOneFailedSeerrCheckStillRequestsEveryTitle(t *testing.T) {
 			}
 			w.WriteHeader(http.StatusInternalServerError)
 		}))
-		_ = runSeerrJob(t, server.URL, media, false)
+		_, runErr := runSeerrJob(t, server.URL, media, false)
 		server.Close()
+		if runErr != nil {
+			t.Fatalf("%s: one failed check failed the whole run: %v", media, runErr)
+		}
 		if posts.Load() != 3 {
 			t.Fatalf("%s: %d requests made, want 3", media, posts.Load())
 		}
