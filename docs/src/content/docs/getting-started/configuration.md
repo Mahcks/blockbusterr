@@ -235,6 +235,8 @@ The old aggregation-era Global Limits implementation was replaced by delivery-ti
 
 Environment overrides use uppercase YAML field names joined with underscores. For example, `TMDB_API_KEY` overrides `tmdb.api_key` and `SIMKL_CLIENT_ID` overrides `simkl.client_id`.
 
+An override applies while the variable is set and is never written to the configuration file. Saving in Settings keeps the file's own value for that setting, so removing the variable brings the file's value back. From v2.1.0; earlier versions copied the override into the file on the next save.
+
 - `CONFIG_PATH`: directory searched first for configuration
 - `DATA_DIR`: SQLite database directory
 - `DISABLE_UI`: disable UI routes when `true`, `1`, or `yes`
