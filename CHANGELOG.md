@@ -4,6 +4,11 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+### Fixed
+
+- **Settings set by environment variables, such as `RADARR_API_KEY` in Docker Compose, are no longer copied into the config file** when anything is saved. API keys meant to stay in Compose ended up on disk, and removing a variable later did not undo its setting. The file now keeps its own value for every overridden setting. A value an earlier version already copied stays in the file: remove it there, or in Settings, once the variable is gone.
+- **Job Runs shows a run as Failed when Jellyseerr / Seerr could not be reached or rejected the API key,** with the same reason as its Activity Entries. It said Completed. A run in Seerr mode that could not check delivery history is also reported as Failed, as in Radarr and Sonarr mode.
+
 ## [2.1.0-rc.4] - 2026-12-29
 
 ### Fixed

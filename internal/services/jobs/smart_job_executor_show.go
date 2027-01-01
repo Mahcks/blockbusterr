@@ -134,8 +134,7 @@ func (e *SmartShowJobExecutor) Execute(
 	if ctx.Err() != nil {
 		executionErr = ctx.Err()
 	} else if jobConfig.Mode == "jellyseerr" {
-		showExecutor.executeShowsJellyseerr(ctx, regularJobConfig, filteredShows, scoreMap)
-		executionErr = ctx.Err()
+		executionErr = showExecutor.executeShowsJellyseerr(ctx, regularJobConfig, filteredShows, scoreMap)
 	} else {
 		executionErr = showExecutor.executeShowsDirect(ctx, regularJobConfig, filteredShows, scoreMap)
 	}

@@ -126,8 +126,7 @@ func (e *ShowJobExecutor) Execute(
 	if ctx.Err() != nil {
 		executionErr = ctx.Err()
 	} else if jobConfig.Mode == "jellyseerr" {
-		e.executeShowsJellyseerr(ctx, jobConfig, filteredShows, scoreMap)
-		executionErr = ctx.Err()
+		executionErr = e.executeShowsJellyseerr(ctx, jobConfig, filteredShows, scoreMap)
 	} else {
 		executionErr = e.executeShowsDirect(ctx, jobConfig, filteredShows, scoreMap)
 	}
@@ -512,7 +511,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 	jobConfig JobConfig,
 	shows []integrations.Show,
 	scoreMap map[string]ScoreInfo,
-) {
+) error {
 	jellyseerrClient := integrations.NewJellyseerr(integrations.JellyseerrConfig{
 		URL:             e.Config.Jellyseerr.URL,
 		APIKey:          e.Config.Jellyseerr.APIKey,
@@ -532,7 +531,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 
 	for _, show := range shows {
 		if ctx.Err() != nil {
-			return
+			return nil
 		}
 		if seerrDown != nil {
 			e.failShowDelivery(jobConfig, show, scoreMap, seerrDownReason(seerrDown))
@@ -586,8 +585,7 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 		}
 		repeatReason, repeatErr := repeatSkipReason(e.Config, e.Database, jobConfig.RepeatPolicy, "show", show.IDs.TMDB, show.IDs.TVDB, time.Now())
 		if repeatErr != nil {
-			log.Errorf("Failed to check show delivery history: %v", repeatErr)
-			return
+			return fmt.Errorf("failed to check show delivery history: %w", repeatErr)
 		}
 		if repeatReason != "" {
 			e.skipShowDelivery(jobConfig, show, scoreMap, repeatReason)
@@ -779,6 +777,10 @@ func (e *ShowJobExecutor) executeShowsJellyseerr(
 	}
 
 	log.Infof("%s job completed - Requested: %d, Skipped: %d, Failed: %d", jobConfig.JobName, requested, skipped, failed)
+	if seerrDown != nil {
+		return seerrDownError{cause: seerrDown}
+	}
+	return nil
 }
 
 // evaluateShowsWithDecisions evaluates all shows through filters and scoring, tracking detailed decisions

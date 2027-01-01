@@ -75,7 +75,9 @@ func TestShowDeliveryPreservesRepeatIdentity(t *testing.T) {
 							t.Fatal(err)
 						}
 					} else {
-						executor.executeShowsJellyseerr(t.Context(), job, []integrations.Show{show}, nil)
+						if err := executor.executeShowsJellyseerr(t.Context(), job, []integrations.Show{show}, nil); err != nil {
+							t.Fatal(err)
+						}
 					}
 				}
 				if posts.Load() != 1 {

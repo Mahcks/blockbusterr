@@ -152,8 +152,7 @@ func (e *SmartMovieJobExecutor) Execute(
 	if ctx.Err() != nil {
 		executionErr = ctx.Err()
 	} else if jobConfig.Mode == "jellyseerr" {
-		movieExecutor.executeMoviesJellyseerr(ctx, regularJobConfig, filteredMovies, scoreMap)
-		executionErr = ctx.Err()
+		executionErr = movieExecutor.executeMoviesJellyseerr(ctx, regularJobConfig, filteredMovies, scoreMap)
 	} else {
 		executionErr = movieExecutor.executeMoviesDirect(ctx, regularJobConfig, filteredMovies, scoreMap)
 	}
