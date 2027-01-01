@@ -2,6 +2,7 @@ package scoring
 
 import (
 	"testing"
+	"time"
 
 	"github.com/mahcks/blockbusterr/config"
 	"github.com/mahcks/blockbusterr/internal/integrations"
@@ -109,7 +110,7 @@ func TestScoreFactors(t *testing.T) {
 
 	// Recent release (current year - more recent)
 	recent := base
-	recent.Year = 2026 // Current year for the test
+	recent.Year = time.Now().Year()
 
 	// More popular
 	morePopular := base
