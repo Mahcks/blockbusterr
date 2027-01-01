@@ -4,6 +4,8 @@ All notable changes to Blockbusterr are documented here. The project follows sem
 
 ## [Unreleased]
 
+## [2.1.0-rc.5] - 2027-01-01
+
 ### Fixed
 
 - **Settings set by environment variables, such as `RADARR_API_KEY` in Docker Compose, are no longer copied into the config file** when anything is saved. API keys meant to stay in Compose ended up on disk, and removing a variable later did not undo its setting. The file now keeps its own value for every overridden setting. A value an earlier version already copied stays in the file: remove it there, or in Settings, once the variable is gone.
